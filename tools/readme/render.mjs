@@ -18,9 +18,9 @@ const base = lab.url().replace('/tools/shader-lab/lab.html', '');
 const page = await lab.context().browser().newPage({ deviceScaleFactor: 2 });
 page.on('console', (m) => { if (m.type() === 'error') console.error('[page]', m.text()); });
 
-/** Screenshots [url] at [width] CSS pixels (the whole page unless [height] is given). */
+/** Screenshots [url] at [width] CSS pixels (the whole page, no taller, unless [height] is given). */
 async function render(name, url, width, height) {
-  await page.setViewportSize({ width, height: height ?? 800 });
+  await page.setViewportSize({ width, height: height ?? 100 });
   await page.goto(`${base}${url}`);
   await page.evaluate(() => document.fonts.ready);
   await page.waitForFunction(() => [...document.images].every((i) => i.complete));
@@ -35,7 +35,7 @@ async function render(name, url, width, height) {
 await render('banner', '/tools/readme/banner.html', 1280, 440);
 await render('looks', '/tools/readme/looks.html', 1280);
 if (shots) {
-  const list = ['03_camera_photo_film', '16_look_browser', '13_onboarding_2', '04_gallery'];
+  const list = ['03_camera_photo_film', '16_look_browser', '22_look_settings_super8', '13_onboarding_2'];
   const images = list.map((n) => `<img src="data:image/png;base64,${fs.readFileSync(path.join(shots, `${n}.png`)).toString('base64')}">`);
   const strip = path.join(repo, 'tools/readme/.screens.html');
   fs.writeFileSync(strip, `<!doctype html><meta charset="utf-8"><style>
