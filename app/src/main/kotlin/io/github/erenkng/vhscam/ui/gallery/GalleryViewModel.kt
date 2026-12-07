@@ -1,5 +1,6 @@
 package io.github.erenkng.vhscam.ui.gallery
 
+import android.content.ClipData
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
@@ -12,13 +13,17 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.erenkng.vhscam.AppContainer
 import io.github.erenkng.vhscam.media.CapturedMedia
 import io.github.erenkng.vhscam.media.RollState
+import io.github.erenkng.vhscam.settings.AppSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -46,6 +51,15 @@ class GalleryViewModel(private val container: AppContainer) : ViewModel() {
     /** The single-use camera's rolls, shown at the top while they are at the lab. */
     val rolls: StateFlow<RollState> = container.rolls.state
 
+    /** How many shots fit across the grid. */
+    val columns: StateFlow<Int> = container.settings.settings
+        .map { it.galleryColumns }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings.GALLERY_COLUMNS_DEFAULT)
+
+    fun setColumns(columns: Int) {
+        viewModelScope.launch { container.settings.update { it.copy(galleryColumns = columns.coerceIn(AppSettings.GALLERY_COLUMNS)) } }
+    }
+
     init {
         viewModelScope.launch {
             media.version.collect { _items.value = media.loadAll() }
@@ -54,9 +68,14 @@ class GalleryViewModel(private val container: AppContainer) : ViewModel() {
         container.appScope.launch { container.rolls.develop() }
     }
 
-    fun delete(item: CapturedMedia) {
+    fun delete(item: CapturedMedia) = delete(listOf(item))
+
+    /** Deletes [items], and the originals kept for the photos among them. */
+    fun delete(items: List<CapturedMedia>) {
         viewModelScope.launch {
-            if (media.delete(item) && !item.isVideo) container.originals.delete(ContentUris.parseId(item.uri))
+            for (item in items) {
+                if (media.delete(item) && !item.isVideo) container.originals.delete(ContentUris.parseId(item.uri))
+            }
         }
     }
 
@@ -94,13 +113,36 @@ class GalleryViewModel(private val container: AppContainer) : ViewModel() {
             initializer { GalleryViewModel(container) }
         }
 
-        fun share(context: Context, item: CapturedMedia) {
-            val send = Intent(Intent.ACTION_SEND).apply {
-                type = item.mimeType
-                putExtra(Intent.EXTRA_STREAM, item.uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        fun share(context: Context, item: CapturedMedia) = share(context, listOf(item))
+
+        /** Offers [items] to other apps: one as itself, several together. */
+        fun share(context: Context, items: List<CapturedMedia>) {
+            val first = items.firstOrNull() ?: return
+            val send = if (items.size == 1) {
+                Intent(Intent.ACTION_SEND).apply {
+                    type = first.mimeType
+                    putExtra(Intent.EXTRA_STREAM, first.uri)
+                }
+            } else {
+                Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                    type = sharedType(items.map { it.mimeType })
+                    putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(items.map { it.uri }))
+                    // The read grant covers every shot through the clip, not just the first.
+                    clipData = ClipData.newRawUri(null, first.uri).apply {
+                        items.drop(1).forEach { addItem(ClipData.Item(it.uri)) }
+                    }
+                }
             }
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+
+        /** The narrowest MIME type that covers all of [types], e.g. any image for JPEGs and GIFs together. */
+        internal fun sharedType(types: List<String>): String {
+            val distinct = types.distinct()
+            if (distinct.size == 1) return distinct.single()
+            val kinds = distinct.map { it.substringBefore('/') }.distinct()
+            return if (kinds.size == 1) "${kinds.single()}/*" else "*/*"
         }
     }
 }

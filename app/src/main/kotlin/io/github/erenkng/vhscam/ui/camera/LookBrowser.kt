@@ -191,7 +191,7 @@ private fun LookCard(look: Look, selected: Boolean, onClick: () -> Unit) {
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(shape)
+            // Only the picture is rounded: clipping the whole card cut into the text's last line.
             .clickable(interactionSource = interaction, indication = null) {
                 haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                 onClick()
@@ -226,29 +226,27 @@ private fun LookCard(look: Look, selected: Boolean, onClick: () -> Unit) {
                     )
                 }
             }
-            if (look.video) {
-                Surface(
-                    shape = CircleShape,
-                    color = Color.Black.copy(alpha = 0.55f),
-                    contentColor = Color.White,
-                    modifier = Modifier.align(Alignment.BottomStart).padding(8.dp),
-                ) {
+        }
+        Column(Modifier.padding(horizontal = 4.dp)) {
+            // Looks that film say so by their name, not over the sample, where they'd hide its date.
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    stringResource(look.label()),
+                    style = MaterialTheme.typography.titleSmallEmphasized,
+                    color = if (selected) colors.primary else colors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (look.video) {
                     Icon(
                         painterResource(R.drawable.ic_videocam),
                         contentDescription = stringResource(R.string.look_records_video),
-                        modifier = Modifier.padding(4.dp).size(14.dp),
+                        tint = colors.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp),
                     )
                 }
             }
-        }
-        Column(Modifier.padding(horizontal = 4.dp)) {
-            Text(
-                stringResource(look.label()),
-                style = MaterialTheme.typography.titleSmallEmphasized,
-                color = if (selected) colors.primary else colors.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
             Text(
                 stringResource(look.description()),
                 style = MaterialTheme.typography.bodySmall,
@@ -284,7 +282,7 @@ private fun ExtraCard(extra: LookBrowserExtra) {
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(shape)
+            // Only the picture is rounded: clipping the whole card cut into the text's last line.
             .clickable(interactionSource = interaction, indication = null) {
                 haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                 extra.onClick()

@@ -1,6 +1,7 @@
 package io.github.erenkng.vhscam.gl
 
 import io.github.erenkng.vhscam.core.look.CamcorderEffect
+import io.github.erenkng.vhscam.core.look.CamcorderEffects
 import io.github.erenkng.vhscam.core.look.CcdParams
 import io.github.erenkng.vhscam.core.look.CctvParams
 import io.github.erenkng.vhscam.core.look.CrtParams
@@ -40,17 +41,20 @@ sealed interface LookSpec {
     /**
      * @param glitch 0..1 burst of tape tearing, e.g. right after recording starts.
      * @param effect the camcorder's digital effect, applied before the tape.
+     * @param effectLevel the effect's own setting, 0..1 (see CamcorderEffects).
      */
     data class Vhs(
         val params: VhsParams,
         val speed: TapeSpeed,
         val glitch: Float = 0f,
         val effect: CamcorderEffect = CamcorderEffect.NONE,
+        val effectLevel: Float = CamcorderEffects.DEFAULT_LEVEL,
     ) : LookSpec {
         override val kind get() = Look.VHS
         override val vignette get() = params.vignette
         override val scanlines get() = params.scanlines
-        override val holdFrames get() = effect.holdFrames
+        override val holdFrames get() =
+            if (effect == CamcorderEffect.STROBE) CamcorderEffects.strobeHold(effectLevel) else effect.holdFrames
     }
 
     data class Ccd(val params: CcdParams) : LookSpec {
@@ -72,10 +76,12 @@ sealed interface LookSpec {
 
     data class Webcam(val params: WebcamParams) : LookSpec {
         override val kind get() = Look.WEBCAM
+        override val holdFrames get() = params.holdFrames
     }
 
     data class Super8(val params: Super8Params) : LookSpec {
         override val kind get() = Look.SUPER8
+        override val pictureRate get() = params.fps
     }
 
     /** One of the colour film stocks (see FilmStocks); [kind] says which. */
@@ -88,6 +94,7 @@ sealed interface LookSpec {
     data class Cctv(val params: CctvParams) : LookSpec {
         override val kind get() = Look.CCTV
         override val scanlines get() = params.scanlines
+        override val holdFrames get() = params.holdFrames
     }
 
     data class MiniDv(val params: MiniDvParams) : LookSpec {

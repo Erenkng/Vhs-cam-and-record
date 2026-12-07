@@ -216,6 +216,7 @@ export class LookLab {
       uMosaic: mosaic,
       uEffect: EFFECTS[effect],
       uNightGain: 1.5,
+      uEffectAmount: 1,
     }, { uInput: input, uOsd: burned });
 
     const out = this.target(W, H);

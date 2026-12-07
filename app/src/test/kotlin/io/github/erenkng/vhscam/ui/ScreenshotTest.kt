@@ -5,6 +5,8 @@ import android.net.Uri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -15,10 +17,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.erenkng.vhscam.R
 import io.github.erenkng.vhscam.camera.CameraCapabilities
+import io.github.erenkng.vhscam.camera.LookFactory
 import io.github.erenkng.vhscam.camera.ExposureInfo
 import io.github.erenkng.vhscam.camera.ZoomInfo
 import io.github.erenkng.vhscam.core.exposure.Exposure
@@ -27,6 +31,7 @@ import io.github.erenkng.vhscam.core.look.CaptureMode
 import io.github.erenkng.vhscam.core.look.IntervalSetting
 import io.github.erenkng.vhscam.core.look.Look
 import io.github.erenkng.vhscam.core.look.LookCategory
+import io.github.erenkng.vhscam.core.look.LookSetting
 import io.github.erenkng.vhscam.core.look.ShotKind
 import io.github.erenkng.vhscam.media.CapturedMedia
 import io.github.erenkng.vhscam.media.LabRoll
@@ -43,6 +48,7 @@ import io.github.erenkng.vhscam.ui.camera.FocusUi
 import io.github.erenkng.vhscam.ui.camera.IntervalUi
 import io.github.erenkng.vhscam.ui.camera.LookBrowserContent
 import io.github.erenkng.vhscam.ui.camera.LookBrowserExtra
+import io.github.erenkng.vhscam.ui.camera.LookSettingsControls
 import io.github.erenkng.vhscam.ui.camera.ProSetting
 import io.github.erenkng.vhscam.ui.camera.RecordingUi
 import io.github.erenkng.vhscam.ui.camera.RollContent
@@ -235,6 +241,40 @@ class ScreenshotTest {
     }
 
     @Test
+    fun lookSettingsSuper8() = capture("22_look_settings_super8") {
+        LookSettingsSheet(
+            Look.SUPER8,
+            settings
+                .let { LookFactory.withTuning(it, Look.SUPER8, LookSetting.SUPER8_SPEED, 1f) }
+                .let { LookFactory.withTuning(it, Look.SUPER8, LookSetting.DUST, 0.8f) },
+        )
+    }
+
+    @Test
+    fun lookSettingsGameBoy() = capture("23_look_settings_8bit") {
+        LookSettingsSheet(Look.GAMEBOY, LookFactory.withTuning(settings, Look.GAMEBOY, LookSetting.PALETTE, 1f))
+    }
+
+    @Test
+    fun lookSettingsSilver() = capture("24_look_settings_silver") {
+        LookSettingsSheet(Look.SILVER, LookFactory.withTuning(settings, Look.SILVER, LookSetting.BW_FILTER, 2f))
+    }
+
+    @Composable
+    private fun LookSettingsSheet(look: Look, settings: AppSettings) {
+        VhsCamTheme(darkTheme = true, dynamicColor = false) {
+            Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                LookSettingsControls(
+                    look = look,
+                    settings = settings,
+                    onChange = {},
+                    modifier = Modifier.fillMaxSize().padding(20.dp),
+                )
+            }
+        }
+    }
+
+    @Test
     fun lookBrowser() = capture("16_look_browser") {
         VhsCamTheme(darkTheme = true, dynamicColor = false) {
             Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
@@ -263,7 +303,9 @@ class ScreenshotTest {
                 settings = settings.copy(mode = CaptureMode.PHOTO, photoLook = Look.CINE),
                 settingsLoaded = true,
                 signal = true,
-                zoom = ZoomInfo(ratio = 1f, min = 0.6f, max = 10f),
+                zoom = ZoomInfo(ratio = 10f, min = 0.6f, max = 10f),
+                // Digital zoom works in every look now, with a chip to undo it.
+                digitalZoom = 2.4f,
                 capabilities = CameraCapabilities(hasFlash = true),
             ),
             actions = CameraActions(),
@@ -355,6 +397,33 @@ class ScreenshotTest {
                 },
                 onBack = {},
                 onOpen = {},
+                thumbnail = { item, modifier ->
+                    val hue = (item.displayName.hashCode() and 0xff) / 255f
+                    Box(modifier.background(Brush.linearGradient(listOf(Color.hsv(hue * 360f, 0.5f, 0.8f), Color(0xFF331A00)))))
+                },
+            )
+        }
+    }
+
+    @Test
+    fun gallerySelecting() = capture("25_gallery_selecting") {
+        VhsCamTheme(darkTheme = true, dynamicColor = false) {
+            GalleryContent(
+                items = List(16) { i ->
+                    CapturedMedia(
+                        uri = Uri.parse("content://media/external/$i"),
+                        isVideo = i % 4 == 0,
+                        displayName = "VHS_$i",
+                        dateTakenMillis = 0L,
+                        durationMillis = 9_000L * (i + 1),
+                        width = 640,
+                        height = 480,
+                    )
+                },
+                onBack = {},
+                onOpen = {},
+                columns = 4,
+                initialSelection = setOf("content://media/external/1", "content://media/external/4", "content://media/external/6"),
                 thumbnail = { item, modifier ->
                     val hue = (item.displayName.hashCode() and 0xff) / 255f
                     Box(modifier.background(Brush.linearGradient(listOf(Color.hsv(hue * 360f, 0.5f, 0.8f), Color(0xFF331A00)))))

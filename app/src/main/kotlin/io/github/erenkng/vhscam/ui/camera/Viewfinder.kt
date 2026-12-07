@@ -14,8 +14,12 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroidSize
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -48,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -56,6 +61,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
@@ -115,12 +121,15 @@ fun ViewfinderPanel(
     val view = LocalView.current
     val haptics = LocalHapticFeedback.current
     val currentZoom by rememberUpdatedState(state.effectiveZoom)
+    val currentModes by rememberUpdatedState(state.captureModes())
+    val currentMode by rememberUpdatedState(settings.mode)
+    val currentCanFlip by rememberUpdatedState(state.capabilities.hasFrontCamera)
     val iconRotation by animateFloatAsState(
         DeviceOrientation.iconRotationDegrees(state.rotation),
         motion.defaultSpatialSpec(),
         label = "rotation",
     )
-    // The camcorder's zoom bar shows while zooming, and stays while the digital zoom is on.
+    // The camcorder's zoom bar shows while zooming; past the lens a chip says so and undoes it.
     var zooming by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         snapshotFlow { currentZoom }.drop(1).collectLatest {
@@ -151,11 +160,25 @@ fun ViewfinderPanel(
                         },
                     )
                 }
-                .pointerInput(Unit) {
-                    detectTransformGestures { _, _, zoom, _ ->
-                        if (zoom != 1f) actions.onZoom(currentZoom * zoom)
-                    }
-                },
+                .viewfinderGestures(
+                    // Nothing changes mid-take or while the booth is shooting its strip.
+                    swipes = !state.isRecording && state.booth == null,
+                    onZoom = { zoom -> actions.onZoom(currentZoom * zoom) },
+                    onSwipeAcross = { towardsEnd ->
+                        val modes = currentModes
+                        val next = modes.indexOf(currentMode) + if (towardsEnd) 1 else -1
+                        modes.getOrNull(next)?.let { mode ->
+                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            actions.onModeChange(mode)
+                        }
+                    },
+                    onSwipeUpOrDown = {
+                        if (currentCanFlip) {
+                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            actions.onFlip()
+                        }
+                    },
+                ),
         ) {
             viewfinder(Modifier.fillMaxSize())
 
@@ -272,7 +295,7 @@ fun ViewfinderPanel(
                 }
 
                 AnimatedVisibility(
-                    visible = state.digitalZoomAvailable && (zooming || state.digitalZoom > 1f),
+                    visible = state.digitalZoomAvailable && zooming,
                     enter = fadeIn(tween(90)),
                     exit = fadeOut(tween(400)),
                     modifier = Modifier.align(Alignment.Center),
@@ -285,10 +308,86 @@ fun ViewfinderPanel(
                         max = main.max * CameraViewModel.DIGITAL_ZOOM_MAX,
                     )
                 }
+                AnimatedVisibility(
+                    visible = state.digitalZoom > 1f && !state.isRecording,
+                    enter = fadeIn() + scaleIn(initialScale = 0.8f),
+                    exit = fadeOut() + scaleOut(targetScale = 0.8f),
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
+                ) {
+                    DigitalZoomChip(zoom = state.digitalZoom, onReset = { actions.onZoom(1f) })
+                }
             }
         }
     }
 }
+
+/**
+ * Two fingers pinch to zoom. With [swipes] on, one finger swiping sideways changes mode
+ * ([onSwipeAcross] gets true for a swipe to the left, which brings in the mode on the right)
+ * and swiping up or down turns the camera round; one swipe does one thing, however long it
+ * goes on. Taps and long presses are left to the focus handler, and a drag a control inside
+ * the picture takes (the exposure slider) is left to it.
+ */
+private fun Modifier.viewfinderGestures(
+    swipes: Boolean,
+    onZoom: (Float) -> Unit,
+    onSwipeAcross: (towardsEnd: Boolean) -> Unit,
+    onSwipeUpOrDown: () -> Unit,
+): Modifier = pointerInput(swipes) {
+    val slop = viewConfiguration.touchSlop
+    val swipeDistance = SWIPE_DISTANCE.toPx()
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false)
+        var pinch = false
+        var zooming = false
+        var pendingZoom = 1f
+        var dragging = false
+        var swiped = false
+        var pan = Offset.Zero
+        do {
+            val event = awaitPointerEvent()
+            // A control inside the picture has this gesture.
+            if (!dragging && !zooming && event.changes.any { it.isConsumed }) break
+            if (event.changes.count { it.pressed } > 1) pinch = true
+            if (pinch) {
+                val zoom = event.calculateZoom()
+                if (!zooming) {
+                    pendingZoom *= zoom
+                    zooming = abs(1f - pendingZoom) * event.calculateCentroidSize(useCurrent = false) > slop
+                }
+                if (zooming && zoom != 1f) {
+                    onZoom(zoom)
+                    event.changes.forEach { if (it.positionChanged()) it.consume() }
+                }
+            } else {
+                pan += event.calculatePan()
+                if (!dragging && pan.getDistance() > slop) dragging = true
+                if (dragging) {
+                    // A drag is never a tap, even when it does nothing: it mustn't focus where it ends.
+                    event.changes.forEach { if (it.positionChanged()) it.consume() }
+                    val across = abs(pan.x)
+                    val upDown = abs(pan.y)
+                    // Mid-take or mid-strip, a swipe changes nothing.
+                    if (swipes && !swiped) {
+                        if (across > swipeDistance && across > upDown * SWIPE_DOMINANCE) {
+                            swiped = true
+                            onSwipeAcross(pan.x < 0)
+                        } else if (upDown > swipeDistance && upDown > across * SWIPE_DOMINANCE) {
+                            swiped = true
+                            onSwipeUpOrDown()
+                        }
+                    }
+                }
+            }
+        } while (event.changes.any { it.pressed })
+    }
+}
+
+/** How far a finger goes across the picture before a swipe counts. */
+private val SWIPE_DISTANCE = 56.dp
+
+/** A swipe must go this many times further one way than the other. */
+private const val SWIPE_DOMINANCE = 1.5f
 
 /**
  * A box the size of a centred crop with [aspect] (width / height) of the available space.

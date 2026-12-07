@@ -1,5 +1,7 @@
 package io.github.erenkng.vhscam.core.look
 
+import kotlin.math.roundToInt
+
 /**
  * Capture modes offered by the camera screen. [DUAL] films with two cameras at once; [PRO]
  * takes photos with manual ISO, shutter speed, focus and white balance.
@@ -166,6 +168,41 @@ enum class CamcorderEffect(val holdFrames: Int = 1) {
 
     /** Moving bright things leave a fading trail. */
     TRAIL,
+}
+
+/**
+ * Each camcorder effect's own setting, a level from 0 to 1 where [DEFAULT_LEVEL] is the effect
+ * as designed: night vision's gain, how deep the sepia goes, black and white's contrast, the
+ * mosaic's block size, how fast the strobe steps and how long the trail lasts.
+ */
+object CamcorderEffects {
+    const val DEFAULT_LEVEL = 0.5f
+
+    private fun Float.level() = coerceIn(0f, 1f)
+
+    /** Night vision: half to one and a half times the designed gain of 1.5. */
+    fun nightGain(level: Float): Float = 1.5f * (0.5f + level.level())
+
+    /** Sepia: 0 is plain grey, 1 the designed tone, 2 a deep old brown. */
+    fun sepiaTone(level: Float): Float = 2f * level.level()
+
+    /** Black and white contrast: 0.5 flat .. 1 designed .. 1.5 hard. */
+    fun monoContrast(level: Float): Float = 0.5f + level.level()
+
+    /** Mosaic block size, as a multiple of the designed 1/40 of the picture height. */
+    fun mosaicScale(level: Float): Float = 0.4f + 1.2f * level.level()
+
+    /** Strobe: camera frames each picture is held for, from 6 (5 a second) to 2 (15 a second). */
+    fun strobeHold(level: Float): Int = (6f - 4f * level.level()).roundToInt().coerceIn(2, 6)
+
+    /** Strobe pictures a second, at a 30 fps camera. */
+    fun strobeRate(level: Float): Float = 30f / strobeHold(level)
+
+    /** Trail: how much of the previous frames survives each frame. */
+    fun trail(level: Float): Float = (0.82f + (level.level() - 0.5f) * 0.5f).coerceIn(0.5f, 0.95f)
+
+    /** Effects that have a setting: all but [CamcorderEffect.NONE]. */
+    fun hasLevel(effect: CamcorderEffect): Boolean = effect != CamcorderEffect.NONE
 }
 
 /** Colour the camcorder fader fades to and from. */

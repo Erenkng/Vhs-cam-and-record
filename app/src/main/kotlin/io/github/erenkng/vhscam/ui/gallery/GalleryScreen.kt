@@ -1,7 +1,24 @@
 package io.github.erenkng.vhscam.ui.gallery
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +35,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -28,19 +46,36 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.ripple
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -48,17 +83,33 @@ import coil3.compose.AsyncImage
 import io.github.erenkng.vhscam.R
 import io.github.erenkng.vhscam.media.CapturedMedia
 import io.github.erenkng.vhscam.media.RollState
+import io.github.erenkng.vhscam.settings.AppSettings
 import io.github.erenkng.vhscam.ui.camera.readyLabel
 import io.github.erenkng.vhscam.ui.components.formatElapsed
+import kotlinx.coroutines.delay
 
 @Composable
 fun GalleryScreen(viewModel: GalleryViewModel, onBack: () -> Unit, onOpen: (Int) -> Unit) {
     val items by viewModel.items.collectAsStateWithLifecycle()
     val rolls by viewModel.rolls.collectAsStateWithLifecycle()
-    GalleryContent(items = items, onBack = onBack, onOpen = onOpen, rolls = rolls)
+    val columns by viewModel.columns.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    GalleryContent(
+        items = items,
+        onBack = onBack,
+        onOpen = onOpen,
+        rolls = rolls,
+        columns = columns,
+        onColumns = viewModel::setColumns,
+        onShare = { GalleryViewModel.share(context, it) },
+        onDelete = viewModel::delete,
+    )
 }
 
-/** "Tapes": a grid of everything VHS Cam saved. */
+/**
+ * "Tapes": a grid of everything VHS Cam saved. Pinch to fit more or fewer shots across it;
+ * long-press a shot to start choosing several, to share or delete them together.
+ */
 @Composable
 fun GalleryContent(
     items: List<CapturedMedia>?,
@@ -66,25 +117,85 @@ fun GalleryContent(
     onOpen: (Int) -> Unit,
     modifier: Modifier = Modifier,
     rolls: RollState = RollState(),
+    columns: Int = AppSettings.GALLERY_COLUMNS_DEFAULT,
+    onColumns: (Int) -> Unit = {},
+    onShare: (List<CapturedMedia>) -> Unit = {},
+    onDelete: (List<CapturedMedia>) -> Unit = {},
+    initialSelection: Set<String> = emptySet(),
     thumbnail: @Composable (CapturedMedia, Modifier) -> Unit = { item, m ->
         AsyncImage(model = item.uri, contentDescription = item.displayName, contentScale = ContentScale.Crop, modifier = m)
     },
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val haptics = LocalHapticFeedback.current
+    // The chosen shots, by their URIs, which survive the list reloading.
+    var selection by rememberSaveable(stateSaver = SelectionSaver) { mutableStateOf(initialSelection) }
+    val selecting = selection.isNotEmpty()
+    val chosen = items.orEmpty().filter { it.uri.toString() in selection }
+    var confirmDelete by remember { mutableStateOf(false) }
+    // Shots deleted elsewhere drop out of the choice.
+    LaunchedEffect(items) {
+        val present = items.orEmpty().mapTo(HashSet()) { it.uri.toString() }
+        if (!present.containsAll(selection)) selection = selection.intersect(present)
+    }
+    BackHandler(enabled = selecting) { selection = emptySet() }
+    // Read when a pinch starts, so a pinch carries on across the change it makes.
+    val currentColumns by rememberUpdatedState(columns)
+    val currentOnColumns by rememberUpdatedState(onColumns)
+
+    fun toggle(item: CapturedMedia) {
+        val key = item.uri.toString()
+        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        selection = if (key in selection) selection - key else selection + key
+    }
+
+    val barColors = TopAppBarDefaults.topAppBarColors(
+        containerColor = if (selecting) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
+        scrolledContainerColor = if (selecting) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+    )
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             LargeFlexibleTopAppBar(
-                title = { Text(stringResource(R.string.gallery_title)) },
+                title = {
+                    AnimatedContent(
+                        targetState = selecting,
+                        transitionSpec = { fadeIn() togetherWith fadeOut() },
+                        label = "title",
+                    ) { choosing ->
+                        if (choosing) {
+                            Text(pluralStringResource(R.plurals.gallery_selected, selection.size, selection.size))
+                        } else {
+                            Text(stringResource(R.string.gallery_title))
+                        }
+                    }
+                },
                 subtitle = {
                     val count = items?.size ?: 0
                     Text(pluralStringResource(R.plurals.gallery_count, count, count))
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) {
-                        Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
+                    if (selecting) {
+                        IconButton(onClick = { selection = emptySet() }, shapes = IconButtonDefaults.shapes()) {
+                            Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.gallery_clear_selection))
+                        }
+                    } else {
+                        IconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) {
+                            Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
+                        }
                     }
                 },
+                actions = {
+                    if (selecting) {
+                        IconButton(onClick = { onShare(chosen) }, shapes = IconButtonDefaults.shapes()) {
+                            Icon(painterResource(R.drawable.ic_share), contentDescription = stringResource(R.string.share))
+                        }
+                        IconButton(onClick = { confirmDelete = true }, shapes = IconButtonDefaults.shapes()) {
+                            Icon(painterResource(R.drawable.ic_delete), contentDescription = stringResource(R.string.delete))
+                        }
+                    }
+                },
+                colors = barColors,
                 scrollBehavior = scrollBehavior,
             )
         },
@@ -98,7 +209,7 @@ fun GalleryContent(
                 EmptyTapes(Modifier.fillMaxWidth().weight(1f))
             }
             else -> LazyVerticalGrid(
-                columns = GridCells.Adaptive(112.dp),
+                columns = GridCells.Fixed(columns.coerceIn(AppSettings.GALLERY_COLUMNS)),
                 contentPadding = PaddingValues(
                     start = 12.dp,
                     end = 12.dp,
@@ -107,43 +218,196 @@ fun GalleryContent(
                 ),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.pinchToChange(
+                    value = { currentColumns },
+                    range = AppSettings.GALLERY_COLUMNS,
+                    onChange = { next ->
+                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        currentOnColumns(next)
+                    },
+                ),
             ) {
                 if (rolls.hasFilm) {
                     item(span = { GridItemSpan(maxLineSpan) }, key = "rolls") { RollsCard(rolls) }
                 }
                 itemsIndexed(items, key = { _, item -> item.uri.toString() }) { index, item ->
-                    Thumbnail(item, thumbnail) { onOpen(index) }
+                    Thumbnail(
+                        item = item,
+                        image = thumbnail,
+                        index = index,
+                        selecting = selecting,
+                        selected = item.uri.toString() in selection,
+                        modifier = Modifier.animateItem(),
+                        onClick = { if (selecting) toggle(item) else onOpen(index) },
+                        // The long press itself buzzes.
+                        onLongClick = {
+                            val key = item.uri.toString()
+                            selection = if (key in selection) selection - key else selection + key
+                        },
+                    )
                 }
             }
         }
     }
+
+    if (confirmDelete) {
+        val count = chosen.size
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            icon = { Icon(painterResource(R.drawable.ic_delete), contentDescription = null) },
+            title = { Text(pluralStringResource(R.plurals.delete_items_title, count, count)) },
+            text = { Text(stringResource(R.string.delete_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDelete(chosen)
+                    selection = emptySet()
+                    confirmDelete = false
+                }) { Text(stringResource(R.string.delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
 }
 
+private val SelectionSaver = listSaver<Set<String>, String>(save = { it.toList() }, restore = { it.toSet() })
+
+/**
+ * Two fingers pinching in or out step [value] up or down through [range]: spreading them makes
+ * the shots bigger, so fewer fit across. The grid underneath doesn't scroll while they do.
+ */
+private fun Modifier.pinchToChange(value: () -> Int, range: IntRange, onChange: (Int) -> Unit): Modifier =
+    pointerInput(range) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            var zoom = 1f
+            var current = value()
+            do {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (event.changes.count { it.pressed } > 1) {
+                    zoom *= event.calculateZoom()
+                    event.changes.forEach { it.consume() }
+                    val next = when {
+                        zoom > PINCH_STEP -> current - 1
+                        zoom < 1f / PINCH_STEP -> current + 1
+                        else -> current
+                    }
+                    if (next != current) {
+                        zoom = 1f
+                        if (next in range) {
+                            current = next
+                            onChange(next)
+                        }
+                    }
+                }
+            } while (event.changes.any { it.pressed })
+        }
+    }
+
+/** How far fingers pinch, as a scale, to change the column count by one. */
+private const val PINCH_STEP = 1.3f
+
+/**
+ * A shot in the grid. It rises into place as it comes on screen (the first screenful one
+ * after another), and gives under the finger, its corners rounding further. While choosing,
+ * a chosen shot draws in and gets a tick.
+ */
 @Composable
-private fun Thumbnail(item: CapturedMedia, image: @Composable (CapturedMedia, Modifier) -> Unit, onClick: () -> Unit) {
+private fun Thumbnail(
+    item: CapturedMedia,
+    image: @Composable (CapturedMedia, Modifier) -> Unit,
+    index: Int,
+    selecting: Boolean,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    val motion = MaterialTheme.motionScheme
+    val colors = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val press by animateFloatAsState(if (pressed) 0.93f else 1f, motion.fastSpatialSpec(), label = "press")
+    val inset by animateFloatAsState(if (selected) 0.86f else 1f, motion.fastSpatialSpec(), label = "inset")
+    val corner by animateDpAsState(if (pressed || selected) 28.dp else 16.dp, motion.fastSpatialSpec(), label = "corner")
+    val appear = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        if (index < STAGGERED) delay(index * STAGGER_MILLIS)
+        appear.animateTo(1f, motion.defaultSpatialSpec())
+    }
     Box(
-        Modifier
+        modifier
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .clickable(onClickLabel = item.displayName, onClick = onClick),
+            .graphicsLayer {
+                val shown = appear.value
+                alpha = shown.coerceIn(0f, 1f)
+                translationY = (1f - shown) * 20.dp.toPx()
+            }
+            .background(if (selected) colors.secondaryContainer else Color.Transparent, RoundedCornerShape(16.dp))
+            .semantics { if (selecting) this.selected = selected }
+            .combinedClickable(
+                interactionSource = interaction,
+                indication = null,
+                onClickLabel = if (selecting) null else item.displayName,
+                onLongClickLabel = stringResource(R.string.gallery_select),
+                onLongClick = onLongClick,
+                onClick = onClick,
+            ),
     ) {
-        image(item, Modifier.fillMaxSize())
-        if (item.isVideo) {
-            Surface(
-                shape = CircleShape,
-                color = Color.Black.copy(alpha = 0.55f),
-                contentColor = Color.White,
-                modifier = Modifier.align(Alignment.BottomStart).padding(6.dp),
-            ) {
-                Row(
-                    modifier = Modifier.padding(start = 4.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val scale = (0.88f + 0.12f * appear.value) * press * inset
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .clip(RoundedCornerShape(corner))
+                .background(colors.surfaceContainerHigh)
+                .indication(interaction, ripple()),
+        ) {
+            image(item, Modifier.fillMaxSize())
+            if (item.isVideo) {
+                Surface(
+                    shape = CircleShape,
+                    color = Color.Black.copy(alpha = 0.55f),
+                    contentColor = Color.White,
+                    modifier = Modifier.align(Alignment.BottomStart).padding(6.dp),
                 ) {
-                    Icon(painterResource(R.drawable.ic_play_arrow), contentDescription = null, modifier = Modifier.size(16.dp))
-                    Text(
-                        formatElapsed(item.durationMillis),
-                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    Row(
+                        modifier = Modifier.padding(start = 4.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(painterResource(R.drawable.ic_play_arrow), contentDescription = null, modifier = Modifier.size(16.dp))
+                        Text(
+                            formatElapsed(item.durationMillis),
+                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        )
+                    }
+                }
+            }
+        }
+        // While choosing, every shot shows whether it is in: an empty ring or a tick.
+        androidx.compose.animation.AnimatedVisibility(
+            visible = selecting,
+            enter = fadeIn() + scaleIn(initialScale = 0.6f),
+            exit = fadeOut() + scaleOut(targetScale = 0.6f),
+            modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
+        ) {
+            Box(
+                Modifier
+                    .size(24.dp)
+                    .background(if (selected) colors.primary else Color.Black.copy(alpha = 0.3f), CircleShape)
+                    .border(2.dp, if (selected) colors.primary else Color.White, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (selected) {
+                    Icon(
+                        painterResource(R.drawable.ic_check),
+                        contentDescription = null,
+                        tint = colors.onPrimary,
+                        modifier = Modifier.size(16.dp),
                     )
                 }
             }
@@ -214,3 +478,7 @@ private fun EmptyTapes(modifier: Modifier = Modifier) {
         )
     }
 }
+
+/** How many thumbnails come in one after another when the grid opens, and how far apart. */
+private const val STAGGERED = 15
+private const val STAGGER_MILLIS = 22L

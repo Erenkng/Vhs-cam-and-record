@@ -2,7 +2,9 @@ package io.github.erenkng.vhscam.camera
 
 import io.github.erenkng.vhscam.core.look.FilmStocks
 import io.github.erenkng.vhscam.core.look.Look
+import io.github.erenkng.vhscam.core.look.LookSetting
 import io.github.erenkng.vhscam.core.look.PhotoLookPresets
+import io.github.erenkng.vhscam.core.look.VhsAdjustments
 import io.github.erenkng.vhscam.core.look.VhsPresets
 import io.github.erenkng.vhscam.core.osd.CamcorderClock
 import io.github.erenkng.vhscam.core.osd.DateStamp
@@ -21,32 +23,56 @@ object LookFactory {
 
     fun spec(settings: AppSettings, look: Look, seed: Float): LookSpec {
         val intensity = settings.intensity(look)
+        val tuning = settings.tuning(look)
         return when (look) {
             Look.VHS -> LookSpec.Vhs(
                 params = VhsPresets.params(settings.tapeSpeed, settings.vhs),
                 speed = settings.tapeSpeed,
                 effect = settings.effect,
+                effectLevel = settings.effectLevel(settings.effect),
             )
-            Look.SUPER8 -> LookSpec.Super8(PhotoLookPresets.super8(intensity))
-            Look.MINIDV -> LookSpec.MiniDv(PhotoLookPresets.miniDv(intensity))
-            Look.NIGHTSHOT -> LookSpec.NightShot(PhotoLookPresets.nightShot(intensity))
-            Look.CRT -> LookSpec.Crt(PhotoLookPresets.crt(intensity))
-            Look.FILM -> LookSpec.Film(PhotoLookPresets.film(intensity), seed)
+            Look.SUPER8 -> LookSpec.Super8(PhotoLookPresets.super8(intensity, tuning))
+            Look.MINIDV -> LookSpec.MiniDv(PhotoLookPresets.miniDv(intensity, tuning))
+            Look.NIGHTSHOT -> LookSpec.NightShot(PhotoLookPresets.nightShot(intensity, tuning))
+            Look.CRT -> LookSpec.Crt(PhotoLookPresets.crt(intensity, tuning))
+            Look.FILM -> LookSpec.Film(PhotoLookPresets.film(intensity, tuning), seed)
             Look.GOLD, Look.PORTRAIT, Look.CINE, Look.RED_GRAIN, Look.REDSCALE,
             Look.SILVER, Look.AEROCHROME, Look.CROSS, Look.SLIDE,
             ->
-                LookSpec.FilmStock(look, FilmStocks.params(look, intensity))
-            Look.DISPOSABLE -> LookSpec.Disposable(PhotoLookPresets.disposable(intensity))
-            Look.POLAROID -> LookSpec.Polaroid(PhotoLookPresets.polaroid(intensity), seed)
-            Look.CCD -> LookSpec.Ccd(PhotoLookPresets.ccd(intensity))
-            Look.MAVICA -> LookSpec.Mavica(PhotoLookPresets.mavica(intensity))
-            Look.GAMEBOY -> LookSpec.GameBoy(PhotoLookPresets.gameBoy(intensity))
-            Look.WEBCAM -> LookSpec.Webcam(PhotoLookPresets.webcam(intensity))
-            Look.FLIP -> LookSpec.FlipPhone(PhotoLookPresets.flipPhone(intensity))
-            Look.THERMAL -> LookSpec.Thermal(PhotoLookPresets.thermal(intensity))
-            Look.CCTV -> LookSpec.Cctv(PhotoLookPresets.cctv(intensity))
+                LookSpec.FilmStock(look, FilmStocks.params(look, intensity, tuning))
+            Look.DISPOSABLE -> LookSpec.Disposable(PhotoLookPresets.disposable(intensity, tuning))
+            Look.POLAROID -> LookSpec.Polaroid(PhotoLookPresets.polaroid(intensity, tuning), seed)
+            Look.CCD -> LookSpec.Ccd(PhotoLookPresets.ccd(intensity, tuning))
+            Look.MAVICA -> LookSpec.Mavica(PhotoLookPresets.mavica(intensity, tuning))
+            Look.GAMEBOY -> LookSpec.GameBoy(PhotoLookPresets.gameBoy(intensity, tuning))
+            Look.WEBCAM -> LookSpec.Webcam(PhotoLookPresets.webcam(intensity, tuning))
+            Look.FLIP -> LookSpec.FlipPhone(PhotoLookPresets.flipPhone(intensity, tuning))
+            Look.THERMAL -> LookSpec.Thermal(PhotoLookPresets.thermal(intensity, tuning))
+            Look.CCTV -> LookSpec.Cctv(PhotoLookPresets.cctv(intensity, tuning))
         }
     }
+
+    fun withTuning(settings: AppSettings, look: Look, setting: LookSetting, value: Float): AppSettings =
+        settings.copy(tunings = settings.tunings + (look to settings.tuning(look).with(setting, value)))
+
+    /** [look] as designed again: its strength, and its own settings (VHS: tape wear and fine tuning). */
+    fun reset(settings: AppSettings, look: Look): AppSettings =
+        if (look == Look.VHS) {
+            settings.copy(vhs = VhsAdjustments())
+        } else {
+            settings.copy(
+                intensities = settings.intensities + (look to AppSettings.DEFAULT_INTENSITY),
+                tunings = settings.tunings - look,
+            )
+        }
+
+    /** [look] is as designed: nothing to reset. */
+    fun isDefault(settings: AppSettings, look: Look): Boolean =
+        if (look == Look.VHS) {
+            settings.vhs == VhsAdjustments()
+        } else {
+            settings.intensity(look) == AppSettings.DEFAULT_INTENSITY && settings.tuning(look).isDefault
+        }
 
     /** Intensity slider value of a look; VHS uses tape wear instead. */
     fun intensity(settings: AppSettings, look: Look): Float =

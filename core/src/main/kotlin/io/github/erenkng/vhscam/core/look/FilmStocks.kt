@@ -127,13 +127,29 @@ object FilmStocks {
     /** Looks drawn by the film stock shader. */
     val looks: Set<Look> get() = stocks.keys
 
-    /** [look]'s stock at [intensity]: 0 is neutral, 0.5 the stock as designed, 1 twice as strong. */
-    fun params(look: Look, intensity: Float = 0.5f): FilmStockParams {
-        val d = stocks.getValue(look)
+    /** Lens filters for black and white film, as each colour's weight; see [LookSetting.BW_FILTER]. */
+    private val bwFilters: List<List<Float>> = listOf(
+        // None: the film's own response.
+        FilmStockParams.IDENTITY,
+        // Yellow: holds back blue, so skies go a little darker and clouds stand out.
+        listOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0.6f),
+        // Red: dramatic dark skies, light skin and leaves gone dark.
+        listOf(2.2f, 0f, 0f, 0f, 0.55f, 0f, 0f, 0f, 0.1f),
+        // Green: bright leaves and darker, tanned-looking skin.
+        listOf(0.7f, 0f, 0f, 0f, 1.25f, 0f, 0f, 0f, 0.55f),
+    )
+
+    /**
+     * [look]'s stock at [intensity] (0 is neutral, 0.5 the stock as designed, 1 twice as strong),
+     * with its own settings in [tuning].
+     */
+    fun params(look: Look, intensity: Float = 0.5f, tuning: Tuning = Tuning()): FilmStockParams {
+        val designed = stocks.getValue(look)
+        val d = if (look == Look.SILVER) designed.copy(matrix = bwFilters[tuning.choice(LookSetting.BW_FILTER)]) else designed
         val k = 2f * intensity.coerceIn(0f, 1f)
-        fun scaled(neutral: Float, value: Float) = neutral + (value - neutral) * k
-        fun scaled(neutral: List<Float>, value: List<Float>) = neutral.zip(value) { n, v -> scaled(n, v) }
-        return d.copy(
+        fun scaled(neutral: Float, value: Float, by: Float = k) = neutral + (value - neutral) * by
+        fun scaled(neutral: List<Float>, value: List<Float>, by: Float = k) = neutral.zip(value) { n, v -> scaled(n, v, by) }
+        val p = d.copy(
             exposure = scaled(0f, d.exposure),
             contrast = scaled(1f, d.contrast),
             fade = scaled(0f, d.fade),
@@ -146,6 +162,28 @@ object FilmStocks {
             vignette = scaled(0f, d.vignette),
             softness = scaled(0f, d.softness),
             mount = scaled(0f, d.mount).coerceAtMost(1f),
+        )
+        val warmth = tuning.factor(LookSetting.WARMTH)
+        val shift = tuning.factor(LookSetting.COLOR_SHIFT)
+        // Infrared: from a hint of false colour (left) to well past the film's own (right).
+        val infrared = tuning[LookSetting.INFRARED].let { if (it <= 0.5f) 0.2f + 1.6f * it else 0.5f + it }
+        return p.copy(
+            // Push or pull a stop either way.
+            exposure = p.exposure + tuning.offset(LookSetting.EXPOSURE),
+            contrast = p.contrast * (1f + 0.3f * tuning.offset(LookSetting.CONTRAST)),
+            saturation = p.saturation * (1f + 0.5f * tuning.offset(LookSetting.SATURATION)),
+            matrix = scaled(FilmStockParams.IDENTITY, p.matrix, infrared),
+            shadowTint = scaled(
+                FilmStockParams.NEUTRAL, p.shadowTint, warmth * shift * tuning.factor(LookSetting.TEAL_SHADOWS),
+            ),
+            highlightTint = scaled(FilmStockParams.NEUTRAL, p.highlightTint, warmth * shift),
+            fade = p.fade * tuning.factor(LookSetting.FADE),
+            grain = p.grain * tuning.factor(LookSetting.GRAIN),
+            grainSize = p.grainSize * (1f + 0.5f * tuning.offset(LookSetting.GRAIN_SIZE)),
+            halation = p.halation * tuning.factor(LookSetting.HALATION),
+            vignette = p.vignette * tuning.factor(LookSetting.VIGNETTE),
+            softness = p.softness * tuning.factor(LookSetting.CORNER_BLUR),
+            mount = if (tuning.on(LookSetting.MOUNT)) p.mount else 0f,
         )
     }
 }

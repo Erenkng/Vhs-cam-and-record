@@ -4,6 +4,7 @@ import android.opengl.GLES11Ext
 import android.opengl.GLES30
 import io.github.erenkng.vhscam.core.geometry.Affine2
 import io.github.erenkng.vhscam.core.look.CamcorderEffect
+import io.github.erenkng.vhscam.core.look.CamcorderEffects
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.roundToInt
@@ -115,6 +116,7 @@ class LookRenderer(shaders: ShaderLibrary, oesInput: Boolean) {
         val a = working.get(w, h)
         val out = result.get(w, h)
         val effect = (spec as? LookSpec.Vhs)?.effect ?: CamcorderEffect.NONE
+        val effectLevel = (spec as? LookSpec.Vhs)?.effectLevel ?: CamcorderEffects.DEFAULT_LEVEL
 
         a.bind()
         input.use()
@@ -122,9 +124,20 @@ class LookRenderer(shaders: ShaderLibrary, oesInput: Boolean) {
         input.set("uPixelX", uprightToTexture.a / w, uprightToTexture.b / w)
         input.set("uPixelY", uprightToTexture.c / h, uprightToTexture.d / h)
         input.set("uWorkSize", w.toFloat(), h.toFloat())
-        input.set("uMosaic", if (effect == CamcorderEffect.MOSAIC) maxOf(mosaic, h / 40f) else mosaic)
+        input.set(
+            "uMosaic",
+            if (effect == CamcorderEffect.MOSAIC) maxOf(mosaic, h / 40f * CamcorderEffects.mosaicScale(effectLevel)) else mosaic,
+        )
         input.set("uEffect", effect.shaderIndex())
-        input.set("uNightGain", NIGHT_GAIN)
+        input.set("uNightGain", CamcorderEffects.nightGain(effectLevel))
+        input.set(
+            "uEffectAmount",
+            when (effect) {
+                CamcorderEffect.SEPIA -> CamcorderEffects.sepiaTone(effectLevel)
+                CamcorderEffect.MONO -> CamcorderEffects.monoContrast(effectLevel)
+                else -> 1f
+            },
+        )
         input.set("uOsdEnabled", if (osd.hasBurned) 1f else 0f)
         input.set("uOsdMirror", if (osdMirror) 1f else 0f)
         input.setTexture("uInput", 0, inputTarget, inputTexture)
@@ -134,7 +147,7 @@ class LookRenderer(shaders: ShaderLibrary, oesInput: Boolean) {
         // Trail: blend with the previous output of this pass (ping-pong between two targets).
         // Night mode's ghosting trails moving things the same way, a little shorter.
         val trailAmount = when {
-            effect == CamcorderEffect.TRAIL -> TRAIL_AMOUNT
+            effect == CamcorderEffect.TRAIL -> CamcorderEffects.trail(effectLevel)
             spec is LookSpec.NightShot -> (spec.params.ghost * NIGHT_TRAIL).coerceAtMost(TRAIL_AMOUNT)
             else -> 0f
         }
@@ -568,7 +581,7 @@ class LookRenderer(shaders: ShaderLibrary, oesInput: Boolean) {
     }
 
     private companion object {
-        const val NIGHT_GAIN = 1.5f
+        /** The longest trail NightShot's ghosting leaves: the trail effect's designed length. */
         const val TRAIL_AMOUNT = 0.82f
 
         /** How much night mode's trail keeps of the previous frame, at full ghost. */

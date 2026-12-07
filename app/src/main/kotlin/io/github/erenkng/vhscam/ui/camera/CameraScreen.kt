@@ -16,8 +16,11 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +37,8 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.DropdownMenu
@@ -47,12 +52,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.toPath
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -72,9 +76,6 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Matrix
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -86,10 +87,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.graphics.shapes.Morph
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -113,6 +111,7 @@ import io.github.erenkng.vhscam.settings.TimerSetting
 import io.github.erenkng.vhscam.settings.WhiteBalance
 import io.github.erenkng.vhscam.ui.components.BusyPill
 import io.github.erenkng.vhscam.ui.components.CountdownOverlay
+import io.github.erenkng.vhscam.ui.components.horizontalFadingEdges
 import io.github.erenkng.vhscam.ui.components.LookDial
 import io.github.erenkng.vhscam.ui.components.ProvideHaptics
 import io.github.erenkng.vhscam.ui.components.RecordingBadge
@@ -320,7 +319,33 @@ private fun CameraLayout(
                 .padding(top = TopBarHeight + EffectRowGap)
                 .onSizeChanged { effectRowHeight = with(density) { it.height.toDp() } },
         ) {
-            EffectChips(selected = state.settings.effect, onSelect = actions.onEffect)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                EffectChips(selected = state.settings.effect, onSelect = actions.onEffect)
+                // The chosen effect's own setting, right under it.
+                var lastEffect by remember { mutableStateOf(state.settings.effect) }
+                SideEffect { if (state.settings.effect != CamcorderEffect.NONE) lastEffect = state.settings.effect }
+                AnimatedVisibility(
+                    visible = state.settings.effect != CamcorderEffect.NONE,
+                    enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(),
+                    exit = shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(),
+                ) {
+                    val effect = if (state.settings.effect != CamcorderEffect.NONE) state.settings.effect else lastEffect
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = Color.Black.copy(alpha = 0.6f),
+                        contentColor = Color.White,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    ) {
+                        EffectLevelSlider(
+                            effect = effect,
+                            level = state.settings.effectLevel(effect),
+                            onChange = { v -> actions.onSettingsChange { it.copy(effectLevels = it.effectLevels + (effect to v)) } },
+                            compact = true,
+                            modifier = Modifier.padding(start = 16.dp, end = 8.dp),
+                        )
+                    }
+                }
+            }
         }
 
         BottomControls(
@@ -751,10 +776,12 @@ private fun ShotKind.icon(): Int = when (this) {
 @Composable
 private fun EffectChips(selected: CamcorderEffect, onSelect: (CamcorderEffect) -> Unit, modifier: Modifier = Modifier) {
     val haptics = LocalHapticFeedback.current
+    val scroll = rememberScrollState()
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
+            .horizontalFadingEdges(scroll)
+            .horizontalScroll(scroll)
             .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -767,9 +794,13 @@ private fun EffectChips(selected: CamcorderEffect, onSelect: (CamcorderEffect) -
                 },
                 label = { Text(stringResource(effect.label())) },
                 leadingIcon = { Icon(painterResource(effect.icon()), contentDescription = null, modifier = Modifier.size(18.dp)) },
+                // The chosen chip's text and icon must read on its jade fill.
                 colors = FilterChipDefaults.filterChipColors(
                     containerColor = Color.Black.copy(alpha = 0.55f),
+                    labelColor = Color.White.copy(alpha = 0.9f),
                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 ),
             )
         }
@@ -807,7 +838,8 @@ private fun BottomControls(
             enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()),
             exit = shrinkVertically(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // The mode switcher's tall touch area already leaves room around its pill.
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 ChoicePanels(state, actions, proSetting, onProSetting, onOpenLooks)
             }
         }
@@ -869,19 +901,21 @@ private fun ChoicePanels(
         }
     }
 
-    val modes = buildList {
-        add(CaptureMode.PRO)
-        add(CaptureMode.PHOTO)
-        add(CaptureMode.VIDEO)
-        if (state.capabilities.dualCamera) add(CaptureMode.DUAL)
-    }
     LookDial(
-        options = modes,
+        options = state.captureModes(),
         selected = state.settings.mode,
         onSelect = actions.onModeChange,
         label = { stringResource(it.label()) },
         enabled = state.booth == null,
     )
+}
+
+/** The modes this phone can shoot in, in the order the mode switcher shows them. */
+internal fun CameraUiState.captureModes(): List<CaptureMode> = buildList {
+    add(CaptureMode.PRO)
+    add(CaptureMode.PHOTO)
+    add(CaptureMode.VIDEO)
+    if (capabilities.dualCamera) add(CaptureMode.DUAL)
 }
 
 @Composable
@@ -958,13 +992,13 @@ private fun ShutterRow(state: CameraUiState, actions: CameraActions, iconRotatio
     }
 }
 
-/** Latest capture as a cookie-shaped thumbnail that pops in, morphing from a circle, after each new shot. */
+/** The last shot in a ringed circle; a new one pops in, and it gives a little when pressed. */
 @Composable
 private fun GalleryButton(latest: CapturedMedia?, rotation: Float, onClick: () -> Unit) {
     val description = stringResource(R.string.open_gallery)
-    val morph = remember { Morph(MaterialShapes.Circle, MaterialShapes.Cookie4Sided) }
+    val motion = MaterialTheme.motionScheme
     val reveal = remember { Animatable(1f) }
-    val revealSpec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
+    val revealSpec = motion.slowSpatialSpec<Float>()
     var shownUri by remember { mutableStateOf(latest?.uri) }
     LaunchedEffect(latest?.uri) {
         val uri = latest?.uri
@@ -974,19 +1008,23 @@ private fun GalleryButton(latest: CapturedMedia?, rotation: Float, onClick: () -
             reveal.animateTo(1f, revealSpec)
         }
     }
-    val progress = reveal.value
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val press by animateFloatAsState(if (pressed) 0.88f else 1f, motion.fastSpatialSpec(), label = "galleryPress")
     Box(
         modifier = Modifier
             .size(56.dp)
             .graphicsLayer {
-                val scale = 0.6f + 0.4f * progress
+                val scale = (0.6f + 0.4f * reveal.value) * press
                 scaleX = scale
                 scaleY = scale
                 rotationZ = rotation
             }
-            .clip(MorphShape(morph, progress.coerceIn(0f, 1f)))
+            .border(2.dp, Color.White.copy(alpha = 0.9f), CircleShape)
+            .padding(4.dp)
+            .clip(CircleShape)
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-            .clickable(onClickLabel = description, onClick = onClick),
+            .clickable(interactionSource = interaction, indication = null, onClickLabel = description, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         if (latest != null) {
@@ -1003,15 +1041,6 @@ private fun GalleryButton(latest: CapturedMedia?, rotation: Float, onClick: () -
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-    }
-}
-
-/** [morph] at [progress], scaled to the bounds. */
-private class MorphShape(private val morph: Morph, private val progress: Float) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val path = morph.toPath(progress)
-        path.transform(Matrix().apply { scale(size.width, size.height) })
-        return Outline.Generic(path)
     }
 }
 

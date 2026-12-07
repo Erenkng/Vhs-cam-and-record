@@ -1,11 +1,13 @@
 package io.github.erenkng.vhscam.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,7 +27,10 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,6 +52,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
@@ -53,9 +60,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.erenkng.vhscam.R
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -179,7 +189,11 @@ fun <T> SnapDial(
     }
 }
 
-/** A text dial with a pill under the chosen option: the camera's mode switcher. */
+/**
+ * The camera's mode switcher. When every mode fits, they all stay in view in one centred row
+ * and a pill slides under the chosen one, so none is cut off by the edge of the screen; tap a
+ * mode, or swipe along the row, to change it. When they don't fit it scrolls like the other dials.
+ */
 @Composable
 fun <T> LookDial(
     options: List<T>,
@@ -189,10 +203,124 @@ fun <T> LookDial(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    SnapDial(options, selected, onSelect, itemWidth = 88.dp, height = 40.dp, modifier = modifier, enabled = enabled) { option, chosen, onClick ->
-        DialItem(text = label(option), selected = chosen, enabled = enabled, onClick = onClick)
+    BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        if (MODE_WIDTH * options.size <= maxWidth) {
+            ModeRow(options, selected, onSelect, label, enabled)
+        } else {
+            SnapDial(options, selected, onSelect, itemWidth = MODE_WIDTH, height = MODE_HEIGHT, enabled = enabled) { option, chosen, onClick ->
+                DialItem(text = label(option), selected = chosen, enabled = enabled, onClick = onClick)
+            }
+        }
     }
 }
+
+@Composable
+private fun <T> ModeRow(
+    options: List<T>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    label: @Composable (T) -> String,
+    enabled: Boolean,
+) {
+    val motion = MaterialTheme.motionScheme
+    val colors = MaterialTheme.colorScheme
+    val haptics = LocalHapticFeedback.current
+    val index = options.indexOf(selected).coerceAtLeast(0)
+    val currentIndex by rememberUpdatedState(index)
+    val currentOptions by rememberUpdatedState(options)
+    val currentOnSelect by rememberUpdatedState(onSelect)
+    val pill by animateDpAsState(MODE_WIDTH * index, motion.defaultSpatialSpec(), label = "pill")
+
+    fun choose(target: Int): Boolean {
+        val option = currentOptions.getOrNull(target) ?: return false
+        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        currentOnSelect(option)
+        return true
+    }
+
+    Box(
+        Modifier
+            .width(MODE_WIDTH * options.size)
+            .height(MODE_HEIGHT)
+            .pointerInput(enabled) {
+                if (!enabled) return@pointerInput
+                val step = MODE_SWIPE_STEP.toPx()
+                var travelled = 0f
+                // The mode this swipe has got to: the chosen one updates a moment later.
+                var reached = 0
+                detectHorizontalDragGestures(
+                    onDragStart = {
+                        travelled = 0f
+                        reached = currentIndex
+                    },
+                ) { change, amount ->
+                    change.consume()
+                    travelled += amount
+                    if (abs(travelled) >= step) {
+                        // Swiping left brings in the mode on the right, like turning a dial.
+                        val next = reached + if (travelled < 0) 1 else -1
+                        if (choose(next)) reached = next
+                        travelled = 0f
+                    }
+                }
+            },
+    ) {
+        Box(
+            Modifier
+                .offset { IntOffset(pill.roundToPx(), 0) }
+                .width(MODE_WIDTH)
+                .fillMaxHeight()
+                .padding(horizontal = 4.dp, vertical = 6.dp)
+                .graphicsLayer { alpha = if (enabled) 1f else 0.5f }
+                .background(colors.primaryContainer, CircleShape),
+        )
+        Row(Modifier.selectableGroup()) {
+            options.forEachIndexed { i, option ->
+                ModeItem(
+                    text = label(option),
+                    selected = i == index,
+                    enabled = enabled,
+                    onClick = { if (i != currentIndex) choose(i) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModeItem(text: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val textColor by animateColorAsState(
+        if (selected) colors.onPrimaryContainer else Color.White.copy(alpha = if (enabled) 0.82f else 0.4f),
+        MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "text",
+    )
+    Box(
+        modifier = Modifier
+            .width(MODE_WIDTH)
+            .fillMaxHeight()
+            .clip(CircleShape)
+            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            color = textColor,
+            style = if (selected) MaterialTheme.typography.labelLargeEmphasized else MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 10.dp),
+        )
+    }
+}
+
+private val MODE_WIDTH = 88.dp
+
+/** Tall enough to tap comfortably; the pill inside stays slim. */
+private val MODE_HEIGHT = 48.dp
+
+/** How far a finger travels along the mode row to move one mode. */
+private val MODE_SWIPE_STEP = 36.dp
 
 @Composable
 private fun DialItem(text: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
@@ -256,7 +384,7 @@ fun <T> ThumbnailDial(
     selectedClickLabel: String? = null,
 ) {
     SnapDial(
-        options, selected, onSelect, itemWidth = 68.dp, height = 74.dp, modifier = modifier, enabled = enabled,
+        options, selected, onSelect, itemWidth = THUMB_WIDTH, height = 74.dp, modifier = modifier, enabled = enabled,
         onSelectedClick = onSelectedClick,
     ) { option, chosen, onClick ->
         val motion = MaterialTheme.motionScheme
@@ -312,16 +440,27 @@ fun <T> ThumbnailDial(
                         .padding(3.dp),
                 )
             }
+            // Each name keeps to its own slot, shrinking a little if it must, so two names
+            // side by side never run together into one.
+            val style = if (chosen) MaterialTheme.typography.labelMediumEmphasized else MaterialTheme.typography.labelMedium
             Text(
                 text = label(option),
-                style = if (chosen) MaterialTheme.typography.labelMediumEmphasized else MaterialTheme.typography.labelMedium,
+                style = style.copy(letterSpacing = 0.sp),
                 color = if (chosen) colors.primary else Color.White.copy(alpha = 0.8f),
+                autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.width(THUMB_WIDTH - THUMB_LABEL_GAP),
             )
         }
     }
 }
+
+private val THUMB_WIDTH = 72.dp
+
+/** The least space between two names in the thumbnail dial. */
+private val THUMB_LABEL_GAP = 8.dp
 
 /**
  * A ruler for a manual setting, the way the iPhone's camera dials look: fine ticks that follow
