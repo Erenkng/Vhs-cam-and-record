@@ -55,8 +55,6 @@
     <string name="msg_camera_error">The camera ran into a problem</string>
 
     <!-- Effects sheet -->
-    <string name="sheet_tape">Tape</string>
-    <string name="sheet_look">Look</string>
     <string name="tape_speed">Tape speed</string>
     <string name="tape_speed_help">SP is the cleanest, EP the most worn.</string>
     <string name="wear">Tape wear</string>
@@ -70,7 +68,6 @@
     <string name="head_switch">Head-switching band</string>
     <string name="scanlines">Scanlines</string>
     <string name="vignette">Vignette</string>
-    <string name="reset">Reset</string>
     <string name="sheet_osd">On-screen display</string>
     <string name="date_stamp">Date stamp</string>
     <string name="time_stamp">Show time</string>
@@ -110,6 +107,16 @@
     <plurals name="gallery_count">
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>
+    </plurals>
+    <plurals name="gallery_selected">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <string name="gallery_select">Select</string>
+    <string name="gallery_clear_selection">Clear selection</string>
+    <plurals name="delete_items_title">
+        <item quantity="one">Delete %d item?</item>
+        <item quantity="other">Delete %d items?</item>
     </plurals>
 
     <!-- Settings -->
@@ -344,4 +351,101 @@
     <string name="msg_tv_saved">Saved a 9:16 TV clip for Reels and TikTok</string>
     <string name="msg_tv_failed">Couldn\'t make the TV clip</string>
     <string name="zoom_reset">Back to 1×</string>
+    <!-- Each look's own settings (LookSetting) -->
+    <string name="look_settings_reset">Reset look</string>
+    <string name="look_settings_tune">Look settings</string>
+    <string name="fps_value">%1$d fps</string>
+    <string name="tune_exposure">Exposure</string>
+    <string name="tune_exposure_help">Push or pull a stop, like at the lab.</string>
+    <string name="tune_contrast">Contrast</string>
+    <string name="tune_saturation">Colour</string>
+    <string name="tune_warmth">Warmth</string>
+    <string name="tune_fade">Faded blacks</string>
+    <string name="tune_grain">Grain</string>
+    <string name="tune_grain_size">Grain size</string>
+    <string name="tune_halation">Halation</string>
+    <string name="tune_halation_help">The red glow around bright lights.</string>
+    <string name="tune_light_leak">Light leaks</string>
+    <string name="tune_vignette">Vignette</string>
+    <string name="tune_teal_shadows">Teal shadows</string>
+    <string name="tune_color_shift">Colour shift</string>
+    <string name="tune_infrared">False colour</string>
+    <string name="tune_infrared_help">How far green leaves turn pink and red.</string>
+    <string name="tune_corner_blur">Corner blur</string>
+    <string name="tune_bw_filter">Lens filter</string>
+    <string name="tune_bw_filter_help">Red darkens skies, green brightens leaves.</string>
+    <string name="tune_bw_filter_none">None</string>
+    <string name="tune_bw_filter_yellow">Yellow</string>
+    <string name="tune_bw_filter_red">Red</string>
+    <string name="tune_bw_filter_green">Green</string>
+    <string name="tune_mount">Slide mount</string>
+    <string name="tune_flash">Flash</string>
+    <string name="tune_flash_help">A bright middle that falls off into the dark.</string>
+    <string name="tune_plastic_lens">Plastic lens</string>
+    <string name="tune_instant_film">Film</string>
+    <string name="tune_instant_color">Colour</string>
+    <string name="tune_instant_mono">Black &amp; white</string>
+    <string name="tune_chemistry">Chemistry marks</string>
+    <string name="tune_softness">Softness</string>
+    <string name="tune_glow">Glow</string>
+    <string name="tune_super8_speed">Projector speed</string>
+    <string name="tune_super8_speed_help">18 for home movies, 24 like a cinema.</string>
+    <string name="tune_flicker">Flicker</string>
+    <string name="tune_gate_weave">Gate weave</string>
+    <string name="tune_dust">Dust and scratches</string>
+    <string name="tune_gate_edge">Gate edge</string>
+    <string name="tune_gate_edge_help">The projector\'s dark rounded frame.</string>
+    <string name="tune_fisheye">Fisheye</string>
+    <string name="tune_lens_hood">Lens hood</string>
+    <string name="tune_interlace">Interlacing</string>
+    <string name="tune_sharpen">Sharpening</string>
+    <string name="tune_gain">Gain</string>
+    <string name="tune_ir_lamp">Infrared lamp</string>
+    <string name="tune_ir_lamp_help">The camera\'s lamp lights the middle.</string>
+    <string name="tune_ghosting">Ghosting</string>
+    <string name="tune_ghosting_help">In video, moving things leave trails.</string>
+    <string name="tune_noise">Noise</string>
+    <string name="tune_curvature">Screen curve</string>
+    <string name="tune_phosphor_mask">Phosphor mask</string>
+    <string name="tune_scanlines">Scanlines</string>
+    <string name="tune_glare">Glare</string>
+    <string name="tune_fringing">Purple fringing</string>
+    <string name="tune_highlight_clip">Blown highlights</string>
+    <string name="tune_jpeg">JPEG blocks</string>
+    <string name="tune_jpeg_help">Baked into saved photos.</string>
+    <string name="tune_smear">CCD smear</string>
+    <string name="tune_palette">Screen</string>
+    <string name="tune_palette_green">Green</string>
+    <string name="tune_palette_pocket">Grey</string>
+    <string name="tune_palette_light">Backlit</string>
+    <string name="tune_palette_printer">Printer</string>
+    <string name="tune_brightness">Brightness</string>
+    <string name="tune_edge">Edge enhance</string>
+    <string name="tune_dither">Dithering</string>
+    <string name="tune_dither_help">Patterned dots between shades.</string>
+    <string name="tune_webcam_rate">Frame rate</string>
+    <string name="tune_auto_exposure">Auto exposure</string>
+    <string name="tune_color_cast">Colour cast</string>
+    <string name="tune_compression">Compression</string>
+    <string name="tune_print_darkness">Print darkness</string>
+    <string name="tune_print_darkness_help">A hotter print head prints more dots.</string>
+    <string name="tune_paper">Paper texture</string>
+    <string name="tune_cctv_rate">Recording speed</string>
+    <string name="tune_cctv_rate_help">Recorders saved tape with fewer pictures.</string>
+    <string name="tune_wide_angle">Wide angle</string>
+    <string name="tune_hum">Hum bar</string>
+    <string name="sheet_camera_effect">Camera effect</string>
+    <string name="effect_level_night">Gain</string>
+    <string name="effect_level_sepia">Tone</string>
+    <string name="effect_level_mono">Contrast</string>
+    <string name="effect_level_mosaic">Block size</string>
+    <string name="effect_level_strobe">Speed</string>
+    <string name="effect_level_trail">Trail length</string>
+    <string name="effect_help_night">Infrared green, lit from the middle by the camera\'s lamp.</string>
+    <string name="effect_help_sepia">From plain grey to a deep, old brown.</string>
+    <string name="effect_help_mono">Flat and soft, or hard and punchy.</string>
+    <string name="effect_help_mosaic">The digital effect\'s square blocks.</string>
+    <string name="effect_help_strobe">How many pictures a second it steps through.</string>
+    <string name="effect_help_trail">How long moving things leave a trail.</string>
+    <string name="fps_value_decimal">%1$s fps</string>
 </resources>

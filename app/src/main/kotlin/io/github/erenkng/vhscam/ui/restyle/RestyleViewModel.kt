@@ -116,7 +116,12 @@ class RestyleViewModel(private val container: AppContainer, private val mediaId:
     }
 
     fun setIntensity(value: Float) {
-        _state.update { it.copy(settings = LookFactory.withIntensity(it.settings, it.look, value)) }
+        updateSettings { LookFactory.withIntensity(it, _state.value.look, value) }
+    }
+
+    /** Changes this copy of the settings, e.g. the look's own settings, and renders again. */
+    fun updateSettings(transform: (AppSettings) -> AppSettings) {
+        _state.update { it.copy(settings = transform(it.settings)) }
         requests.value++
     }
 

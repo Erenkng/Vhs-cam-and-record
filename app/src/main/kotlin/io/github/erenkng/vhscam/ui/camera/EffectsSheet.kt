@@ -1,22 +1,19 @@
 package io.github.erenkng.vhscam.ui.camera
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -38,17 +35,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.erenkng.vhscam.R
 import io.github.erenkng.vhscam.camera.LookFactory
+import io.github.erenkng.vhscam.core.look.CamcorderEffect
+import io.github.erenkng.vhscam.core.look.CamcorderEffects
 import io.github.erenkng.vhscam.core.look.FadeColor
 import io.github.erenkng.vhscam.core.look.IntervalSetting
 import io.github.erenkng.vhscam.core.look.Look
-import io.github.erenkng.vhscam.core.look.TapeSpeed
-import io.github.erenkng.vhscam.core.look.VhsAdjustments
 import io.github.erenkng.vhscam.core.osd.CamcorderClock
 import io.github.erenkng.vhscam.core.osd.ClockStyle
 import io.github.erenkng.vhscam.core.osd.DateOrder
@@ -83,7 +79,6 @@ fun EffectsSheetContent(state: CameraUiState, actions: CameraActions, modifier: 
     val settings = state.settings
     val look = state.activeLook
     val change = actions.onSettingsChange
-    var showAdvanced by remember { mutableStateOf(false) }
     var pickDate by remember { mutableStateOf(false) }
     var pickTime by remember { mutableStateOf<LocalDate?>(null) }
 
@@ -92,55 +87,44 @@ fun EffectsSheetContent(state: CameraUiState, actions: CameraActions, modifier: 
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        item {
+            LookSettingsControls(look, settings, change, modifier = Modifier.padding(top = 8.dp))
+        }
         if (look == Look.VHS) {
-            section(R.string.sheet_tape)
+            // The camcorder's digital effect button, and the chosen effect's own setting.
+            section(R.string.sheet_camera_effect)
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(stringResource(R.string.tape_speed), style = MaterialTheme.typography.titleSmallEmphasized)
-                    ConnectedToggleGroup(
-                        options = TapeSpeed.entries,
-                        selected = settings.tapeSpeed,
-                        onSelect = { speed -> change { it.copy(tapeSpeed = speed) } },
-                        colors = groupToggleColors(),
-                        fill = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { speed -> Text(stringResource(speed.label())) }
-                    Text(
-                        stringResource(R.string.tape_speed_help),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CamcorderEffect.entries.forEach { effect ->
+                        FilterChip(
+                            selected = effect == settings.effect,
+                            onClick = { actions.onEffect(effect) },
+                            label = { Text(stringResource(effect.label())) },
+                        )
+                    }
                 }
             }
             item {
-                LabeledSlider(R.string.wear, settings.vhs.wear, 0f..1f) { v ->
-                    change { it.copy(vhs = it.vhs.copy(wear = v)) }
+                AnimatedVisibility(visible = CamcorderEffects.hasLevel(settings.effect)) {
+                    if (CamcorderEffects.hasLevel(settings.effect)) {
+                        EffectLevelSlider(
+                            effect = settings.effect,
+                            level = settings.effectLevel(settings.effect),
+                            onChange = { v -> change { it.copy(effectLevels = it.effectLevels + (it.effect to v)) } },
+                        )
+                    }
                 }
             }
-            item {
-                val arrow by animateFloatAsState(if (showAdvanced) 90f else 0f, label = "arrow")
-                ListItem(
-                    onClick = { showAdvanced = !showAdvanced },
-                    colors = groupedRowColors(),
-                    trailingContent = {
-                        Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, modifier = Modifier.rotate(arrow))
+        }
+        if (look == Look.DISPOSABLE && state.settings.mode.takesPhotos) {
+            // The single-use camera's own habit: its roll waits for the lab.
+            switchGroup(
+                listOf(
+                    SwitchRow(R.string.roll_next_morning, settings.disposableNextMorning, help = R.string.roll_next_morning_help) { v ->
+                        change { it.copy(disposableNextMorning = v) }
                     },
-                ) {
-                    Text(stringResource(R.string.advanced))
-                }
-            }
-            item {
-                AnimatedVisibility(visible = showAdvanced) {
-                    AdvancedVhs(settings.vhs) { transform -> change { it.copy(vhs = transform(it.vhs)) } }
-                }
-            }
-        } else {
-            section(R.string.sheet_look)
-            item {
-                LabeledSlider(R.string.intensity, LookFactory.intensity(settings, look), 0f..1f) { v ->
-                    change { LookFactory.withIntensity(it, look, v) }
-                }
-            }
+                ),
+            )
         }
 
         if (state.isFilming) {
@@ -403,51 +387,6 @@ private fun IntervalSetting.label(): Int = when (this) {
     IntervalSetting.S10 -> R.string.interval_10s
     IntervalSetting.S30 -> R.string.interval_30s
     IntervalSetting.M1 -> R.string.interval_1m
-}
-
-@Composable
-private fun LabeledSlider(
-    title: Int,
-    value: Float,
-    range: ClosedFloatingPointRange<Float>,
-    onChange: (Float) -> Unit,
-) {
-    Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(title), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            Text(
-                "${((value - range.start) / (range.endInclusive - range.start) * 100).toInt()}%",
-                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        AppSlider(value = value, onValueChange = onChange, valueRange = range, modifier = Modifier.fillMaxWidth())
-    }
-}
-
-@Composable
-private fun AdvancedVhs(vhs: VhsAdjustments, onChange: ((VhsAdjustments) -> VhsAdjustments) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        val range = 0f..2f
-        LabeledSlider(R.string.color_bleed, vhs.colorBleed, range) { v -> onChange { it.copy(colorBleed = v) } }
-        LabeledSlider(R.string.noise, vhs.noise, range) { v -> onChange { it.copy(noise = v) } }
-        LabeledSlider(R.string.tracking, vhs.tracking, range) { v -> onChange { it.copy(tracking = v) } }
-        LabeledSlider(R.string.jitter, vhs.jitter, range) { v -> onChange { it.copy(jitter = v) } }
-        LabeledSlider(R.string.sharpen, vhs.sharpen, range) { v -> onChange { it.copy(sharpen = v) } }
-        LabeledSlider(R.string.head_switch, vhs.headSwitch, range) { v -> onChange { it.copy(headSwitch = v) } }
-        LabeledSlider(R.string.scanlines, vhs.scanlines, range) { v -> onChange { it.copy(scanlines = v) } }
-        LabeledSlider(R.string.vignette, vhs.vignette, range) { v -> onChange { it.copy(vignette = v) } }
-        Spacer(Modifier.height(4.dp))
-        FilledTonalButton(
-            onClick = { onChange { VhsAdjustments(wear = it.wear) } },
-            shapes = ButtonDefaults.shapes(),
-            modifier = Modifier.align(Alignment.End),
-        ) {
-            Icon(painterResource(R.drawable.ic_restart_alt), contentDescription = null)
-            Spacer(Modifier.padding(start = 6.dp))
-            Text(stringResource(R.string.reset))
-        }
-    }
 }
 
 @Composable

@@ -18,6 +18,8 @@ uniform float uMosaic;
 // 0 none, 1 night vision, 2 sepia, 3 black and white.
 uniform float uEffect;
 uniform float uNightGain;
+// Sepia: 0 grey .. 1 the designed tone .. 2 deep brown. Black and white: contrast, 1 as designed.
+uniform float uEffectAmount;
 uniform sampler2D uOsd;
 uniform float uOsdEnabled;
 uniform float uOsdMirror;
@@ -35,13 +37,14 @@ vec3 camcorderEffect(vec3 c) {
         return vec3(0.03, 0.09, 0.04) + vec3(0.32, 1.0, 0.45) * y * 0.92;
     }
     if (uEffect < 2.5) {
-        return clamp(vec3(
+        vec3 sepia = clamp(vec3(
             dot(c, vec3(0.393, 0.769, 0.189)),
             dot(c, vec3(0.349, 0.686, 0.168)),
             dot(c, vec3(0.272, 0.534, 0.131))
         ), 0.0, 1.0);
+        return clamp(mix(vec3(luma(c)), sepia, uEffectAmount), 0.0, 1.0);
     }
-    return vec3(luma(c));
+    return vec3(clamp((luma(c) - 0.5) * uEffectAmount + 0.5, 0.0, 1.0));
 }
 
 void main() {

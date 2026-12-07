@@ -12,10 +12,14 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.erenkng.vhscam.core.look.AspectSetting
+import io.github.erenkng.vhscam.core.look.CamcorderEffect
 import io.github.erenkng.vhscam.core.look.CaptureMode
 import io.github.erenkng.vhscam.core.look.Look
+import io.github.erenkng.vhscam.core.look.LookSetting
+import io.github.erenkng.vhscam.core.look.LookTunings
 import io.github.erenkng.vhscam.core.look.ShotKind
 import io.github.erenkng.vhscam.core.look.TapeSpeed
+import io.github.erenkng.vhscam.core.look.Tuning
 import io.github.erenkng.vhscam.core.look.VhsAdjustments
 import io.github.erenkng.vhscam.core.media.StopMotion
 import io.github.erenkng.vhscam.core.osd.ClockStyle
@@ -84,9 +88,17 @@ class SettingsRepository(context: Context) {
         // A new key in 1.3: the app turned jade, so the wallpaper colours left on by
         // default before are off again until turned on.
         val dynamicColor = booleanPreferencesKey("wallpaper_colors")
+        val galleryColumns = intPreferencesKey("gallery_columns")
 
         /** Each look's strength, e.g. "film_intensity" (the names v1.0 already used). */
         fun intensity(look: Look) = floatPreferencesKey("${look.name.lowercase()}_intensity")
+
+        /** A camcorder effect's own setting, e.g. "effect_level_mosaic". */
+        fun effectLevel(effect: CamcorderEffect) = floatPreferencesKey("effect_level_${effect.name.lowercase()}")
+
+        /** One of a look's own settings, e.g. "tune_silver_bw_filter". */
+        fun tuning(look: Look, setting: LookSetting) =
+            floatPreferencesKey("tune_${look.name.lowercase()}_${setting.name.lowercase()}")
     }
 
     private inline fun <reified E : Enum<E>> Preferences.enum(key: Preferences.Key<String>, default: E): E =
@@ -101,7 +113,16 @@ class SettingsRepository(context: Context) {
             photoLook = enum(Keys.photoLook, d.photoLook),
             videoLook = enum(Keys.videoLook, d.videoLook).takeIf { it.video } ?: d.videoLook,
             intensities = Look.entries.mapNotNull { look -> this[Keys.intensity(look)]?.let { look to it } }.toMap(),
+            tunings = Look.entries.mapNotNull { look ->
+                val values = LookTunings.settings(look).mapNotNull { setting ->
+                    this[Keys.tuning(look, setting)]?.let { setting to setting.valid(it) }
+                }.toMap()
+                if (values.isEmpty()) null else look to Tuning(values)
+            }.toMap(),
             effect = enum(Keys.effect, d.effect),
+            effectLevels = CamcorderEffect.entries.mapNotNull { effect ->
+                this[Keys.effectLevel(effect)]?.let { effect to it.coerceIn(0f, 1f) }
+            }.toMap(),
             fade = this[Keys.fade] ?: d.fade,
             fadeColor = enum(Keys.fadeColor, d.fadeColor),
             blueIntro = this[Keys.blueIntro] ?: d.blueIntro,
@@ -142,6 +163,7 @@ class SettingsRepository(context: Context) {
             shutterSound = this[Keys.shutterSound] ?: d.shutterSound,
             haptics = this[Keys.haptics] ?: d.haptics,
             dynamicColor = this[Keys.dynamicColor] ?: d.dynamicColor,
+            galleryColumns = (this[Keys.galleryColumns] ?: d.galleryColumns).coerceIn(AppSettings.GALLERY_COLUMNS),
         )
     }
 
@@ -151,7 +173,20 @@ class SettingsRepository(context: Context) {
         this[Keys.photoLook] = s.photoLook.name
         this[Keys.videoLook] = s.videoLook.name
         s.intensities.forEach { (look, value) -> this[Keys.intensity(look)] = value }
+        for (look in Look.entries) {
+            val values = s.tuning(look).values
+            for (setting in LookTunings.settings(look)) {
+                val key = Keys.tuning(look, setting)
+                val value = values[setting]
+                // Settings left at their default aren't stored, so a reset clears them.
+                if (value != null && value != setting.default) this[key] = value else remove(key)
+            }
+        }
         this[Keys.effect] = s.effect.name
+        for (effect in CamcorderEffect.entries) {
+            val level = s.effectLevels[effect]
+            if (level != null) this[Keys.effectLevel(effect)] = level else remove(Keys.effectLevel(effect))
+        }
         this[Keys.fade] = s.fade
         this[Keys.fadeColor] = s.fadeColor.name
         this[Keys.blueIntro] = s.blueIntro
@@ -191,5 +226,6 @@ class SettingsRepository(context: Context) {
         this[Keys.shutterSound] = s.shutterSound
         this[Keys.haptics] = s.haptics
         this[Keys.dynamicColor] = s.dynamicColor
+        this[Keys.galleryColumns] = s.galleryColumns.coerceIn(AppSettings.GALLERY_COLUMNS)
     }
 }

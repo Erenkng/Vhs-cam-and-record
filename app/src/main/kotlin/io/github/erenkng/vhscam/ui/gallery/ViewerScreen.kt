@@ -5,8 +5,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Box
@@ -24,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -44,8 +47,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -96,8 +102,47 @@ fun ViewerScreen(
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
-        HorizontalPager(state = pager, key = { list.getOrNull(it)?.uri?.toString() ?: it.toString() }) { page ->
+    // Pulling the picture down takes it away, the way it came; let go early and it springs back.
+    val density = LocalDensity.current
+    val pull = remember { Animatable(0f) }
+    val pullSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val closeDistance = with(density) { CLOSE_DISTANCE.toPx() }
+    val pulled = { (pull.value / (closeDistance * 2f)).coerceIn(0f, 1f) }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .pointerInput(Unit) {
+                val velocity = VelocityTracker()
+                val flingSpeed = CLOSE_FLING_SPEED.toPx()
+                detectVerticalDragGestures(
+                    onDragStart = { velocity.resetTracking() },
+                    onDragEnd = {
+                        if (pull.value > closeDistance || (pull.value > 0f && velocity.calculateVelocity().y > flingSpeed)) {
+                            onBack()
+                        } else {
+                            scope.launch { pull.animateTo(0f, pullSpec) }
+                        }
+                    },
+                    onDragCancel = { scope.launch { pull.animateTo(0f, pullSpec) } },
+                ) { change, amount ->
+                    velocity.addPointerInputChange(change)
+                    change.consume()
+                    scope.launch { pull.snapTo((pull.value + amount).coerceAtLeast(0f)) }
+                }
+            },
+    ) {
+        HorizontalPager(
+            state = pager,
+            key = { list.getOrNull(it)?.uri?.toString() ?: it.toString() },
+            modifier = Modifier.graphicsLayer {
+                translationY = pull.value
+                val scale = 1f - CLOSE_SHRINK * pulled()
+                scaleX = scale
+                scaleY = scale
+            },
+        ) { page ->
             val item = list.getOrNull(page) ?: return@HorizontalPager
             if (item.isVideo) {
                 val active = pager.currentPage == page
@@ -110,14 +155,22 @@ fun ViewerScreen(
         FilledTonalIconButton(
             onClick = onBack,
             shapes = IconButtonDefaults.shapes(),
-            modifier = Modifier.align(Alignment.TopStart).safeDrawingPadding().padding(12.dp),
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .safeDrawingPadding()
+                .padding(12.dp)
+                .graphicsLayer { alpha = 1f - pulled() * 2f },
         ) {
             Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
         }
 
         HorizontalFloatingToolbar(
             expanded = true,
-            modifier = Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(bottom = 16.dp),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .safeDrawingPadding()
+                .padding(bottom = 16.dp)
+                .graphicsLayer { alpha = 1f - pulled() * 2f },
             colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(),
         ) {
             val current = list.getOrNull(pager.currentPage)
@@ -233,3 +286,12 @@ private fun ZoomableImage(item: CapturedMedia) {
 
 /** The GIF starts this much before the moment on screen, so it catches what the user saw. */
 private const val GIF_LEAD_MILLIS = 1_000L
+
+/** How far the picture is pulled down before letting go closes it. */
+private val CLOSE_DISTANCE = 120.dp
+
+/** A quick flick down closes it too, however short. */
+private val CLOSE_FLING_SPEED = 1_000.dp
+
+/** How much the picture shrinks as it is pulled away. */
+private const val CLOSE_SHRINK = 0.2f

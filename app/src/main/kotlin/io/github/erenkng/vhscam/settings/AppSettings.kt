@@ -2,12 +2,14 @@ package io.github.erenkng.vhscam.settings
 
 import io.github.erenkng.vhscam.core.look.AspectSetting
 import io.github.erenkng.vhscam.core.look.CamcorderEffect
+import io.github.erenkng.vhscam.core.look.CamcorderEffects
 import io.github.erenkng.vhscam.core.look.CaptureMode
 import io.github.erenkng.vhscam.core.look.FadeColor
 import io.github.erenkng.vhscam.core.look.IntervalSetting
 import io.github.erenkng.vhscam.core.look.Look
 import io.github.erenkng.vhscam.core.look.ShotKind
 import io.github.erenkng.vhscam.core.look.TapeSpeed
+import io.github.erenkng.vhscam.core.look.Tuning
 import io.github.erenkng.vhscam.core.look.VhsAdjustments
 import io.github.erenkng.vhscam.core.media.StopMotion
 import io.github.erenkng.vhscam.core.osd.ClockStyle
@@ -32,8 +34,12 @@ data class AppSettings(
     val vhs: VhsAdjustments = VhsAdjustments(),
     /** Strength of each look, 0..1, where 0.5 is the look as designed. VHS uses [vhs] wear. */
     val intensities: Map<Look, Float> = emptyMap(),
+    /** Each look's own settings (see LookTunings); looks missing here are as designed. */
+    val tunings: Map<Look, Tuning> = emptyMap(),
     /** Camcorder digital effect, used with the VHS look. */
     val effect: CamcorderEffect = CamcorderEffect.NONE,
+    /** Each camcorder effect's own setting, 0..1 (see CamcorderEffects); missing ones are as designed. */
+    val effectLevels: Map<CamcorderEffect, Float> = emptyMap(),
     /** Fade in when recording starts or resumes, fade out before it stops or pauses. */
     val fade: Boolean = false,
     val fadeColor: FadeColor = FadeColor.BLACK,
@@ -69,10 +75,18 @@ data class AppSettings(
     val haptics: Boolean = true,
     /** Wallpaper colours (Android 12+) instead of the app's jade. */
     val dynamicColor: Boolean = false,
+    /** How many shots fit across the gallery; pinching changes it. */
+    val galleryColumns: Int = GALLERY_COLUMNS_DEFAULT,
 ) {
     fun intensity(look: Look): Float = intensities[look] ?: DEFAULT_INTENSITY
 
+    fun tuning(look: Look): Tuning = tunings[look] ?: Tuning()
+
+    fun effectLevel(effect: CamcorderEffect): Float = effectLevels[effect] ?: CamcorderEffects.DEFAULT_LEVEL
+
     companion object {
         const val DEFAULT_INTENSITY = 0.5f
+        const val GALLERY_COLUMNS_DEFAULT = 3
+        val GALLERY_COLUMNS = 3..5
     }
 }

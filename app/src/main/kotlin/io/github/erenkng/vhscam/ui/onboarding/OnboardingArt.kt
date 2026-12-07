@@ -590,7 +590,11 @@ fun EffectsShowcase(active: Boolean, modifier: Modifier = Modifier) {
                     },
                     label = { Text(stringResource(sample.label)) },
                     leadingIcon = { Icon(painterResource(sample.icon), contentDescription = null, modifier = Modifier.size(18.dp)) },
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primaryContainer),
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
                 )
             }
         }

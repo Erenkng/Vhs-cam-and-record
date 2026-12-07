@@ -1,7 +1,6 @@
 package io.github.erenkng.vhscam.ui.onboarding
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
@@ -28,6 +27,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -146,7 +146,7 @@ fun OnboardingContent(onDone: () -> Unit, modifier: Modifier = Modifier, initial
             // Faint CRT lines behind everything, so text and buttons stay clean.
             Scanlines()
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-                TopRow(showSkip = !last, onSkip = finish)
+                TopRow()
                 HorizontalPager(
                     state = pager,
                     userScrollEnabled = !leaving,
@@ -156,27 +156,37 @@ fun OnboardingContent(onDone: () -> Unit, modifier: Modifier = Modifier, initial
                 ) { page ->
                     PageContent(page, pager)
                 }
+                // Everything to tap is down here, in reach of a thumb: skip, where you are, next.
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(start = 28.dp, end = 20.dp, top = 8.dp, bottom = 20.dp),
+                    modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 20.dp, top = 8.dp, bottom = 20.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    PageIndicator(pager)
-                    NextButton(
-                        last = last,
-                        onClick = {
-                            if (last) {
-                                finish()
-                            } else {
-                                scope.launch {
-                                    pager.animateScrollToPage(
-                                        pager.currentPage + 1,
-                                        animationSpec = spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow),
-                                    )
-                                }
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                        // Not the row's own AnimatedVisibility, which would also slide it sideways.
+                        androidx.compose.animation.AnimatedVisibility(visible = !last && !leaving, enter = fadeIn(), exit = fadeOut()) {
+                            TextButton(onClick = finish, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text(stringResource(R.string.onboarding_skip))
                             }
-                        },
-                    )
+                        }
+                    }
+                    PageIndicator(pager)
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                        NextButton(
+                            last = last,
+                            onClick = {
+                                if (last) {
+                                    finish()
+                                } else {
+                                    scope.launch {
+                                        pager.animateScrollToPage(
+                                            pager.currentPage + 1,
+                                            animationSpec = spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow),
+                                        )
+                                    }
+                                }
+                            },
+                        )
+                    }
                 }
             }
             // The picture flares white as the tube switches off.
@@ -253,7 +263,7 @@ private fun Scanlines() {
 }
 
 @Composable
-private fun TopRow(showSkip: Boolean, onSkip: () -> Unit) {
+private fun TopRow() {
     val blink = rememberInfiniteTransition(label = "rec")
     val dot by blink.animateFloat(1f, 0.2f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "dot")
     Row(
@@ -267,10 +277,6 @@ private fun TopRow(showSkip: Boolean, onSkip: () -> Unit) {
             style = TextStyle(fontFamily = Vt323, fontSize = 24.sp, letterSpacing = 2.sp),
             color = Color.White,
         )
-        Spacer(Modifier.weight(1f))
-        AnimatedVisibility(visible = showSkip, enter = fadeIn(), exit = fadeOut()) {
-            TextButton(onClick = onSkip) { Text(stringResource(R.string.onboarding_skip)) }
-        }
     }
 }
 

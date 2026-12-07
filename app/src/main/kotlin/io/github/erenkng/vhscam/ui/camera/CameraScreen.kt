@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.DropdownMenu
@@ -54,6 +55,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -109,6 +111,7 @@ import io.github.erenkng.vhscam.settings.TimerSetting
 import io.github.erenkng.vhscam.settings.WhiteBalance
 import io.github.erenkng.vhscam.ui.components.BusyPill
 import io.github.erenkng.vhscam.ui.components.CountdownOverlay
+import io.github.erenkng.vhscam.ui.components.horizontalFadingEdges
 import io.github.erenkng.vhscam.ui.components.LookDial
 import io.github.erenkng.vhscam.ui.components.ProvideHaptics
 import io.github.erenkng.vhscam.ui.components.RecordingBadge
@@ -316,7 +319,33 @@ private fun CameraLayout(
                 .padding(top = TopBarHeight + EffectRowGap)
                 .onSizeChanged { effectRowHeight = with(density) { it.height.toDp() } },
         ) {
-            EffectChips(selected = state.settings.effect, onSelect = actions.onEffect)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                EffectChips(selected = state.settings.effect, onSelect = actions.onEffect)
+                // The chosen effect's own setting, right under it.
+                var lastEffect by remember { mutableStateOf(state.settings.effect) }
+                SideEffect { if (state.settings.effect != CamcorderEffect.NONE) lastEffect = state.settings.effect }
+                AnimatedVisibility(
+                    visible = state.settings.effect != CamcorderEffect.NONE,
+                    enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(),
+                    exit = shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(),
+                ) {
+                    val effect = if (state.settings.effect != CamcorderEffect.NONE) state.settings.effect else lastEffect
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = Color.Black.copy(alpha = 0.6f),
+                        contentColor = Color.White,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    ) {
+                        EffectLevelSlider(
+                            effect = effect,
+                            level = state.settings.effectLevel(effect),
+                            onChange = { v -> actions.onSettingsChange { it.copy(effectLevels = it.effectLevels + (effect to v)) } },
+                            compact = true,
+                            modifier = Modifier.padding(start = 16.dp, end = 8.dp),
+                        )
+                    }
+                }
+            }
         }
 
         BottomControls(
@@ -747,10 +776,12 @@ private fun ShotKind.icon(): Int = when (this) {
 @Composable
 private fun EffectChips(selected: CamcorderEffect, onSelect: (CamcorderEffect) -> Unit, modifier: Modifier = Modifier) {
     val haptics = LocalHapticFeedback.current
+    val scroll = rememberScrollState()
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
+            .horizontalFadingEdges(scroll)
+            .horizontalScroll(scroll)
             .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -763,9 +794,13 @@ private fun EffectChips(selected: CamcorderEffect, onSelect: (CamcorderEffect) -
                 },
                 label = { Text(stringResource(effect.label())) },
                 leadingIcon = { Icon(painterResource(effect.icon()), contentDescription = null, modifier = Modifier.size(18.dp)) },
+                // The chosen chip's text and icon must read on its jade fill.
                 colors = FilterChipDefaults.filterChipColors(
                     containerColor = Color.Black.copy(alpha = 0.55f),
+                    labelColor = Color.White.copy(alpha = 0.9f),
                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 ),
             )
         }
@@ -803,7 +838,8 @@ private fun BottomControls(
             enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()),
             exit = shrinkVertically(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // The mode switcher's tall touch area already leaves room around its pill.
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 ChoicePanels(state, actions, proSetting, onProSetting, onOpenLooks)
             }
         }
@@ -865,19 +901,21 @@ private fun ChoicePanels(
         }
     }
 
-    val modes = buildList {
-        add(CaptureMode.PRO)
-        add(CaptureMode.PHOTO)
-        add(CaptureMode.VIDEO)
-        if (state.capabilities.dualCamera) add(CaptureMode.DUAL)
-    }
     LookDial(
-        options = modes,
+        options = state.captureModes(),
         selected = state.settings.mode,
         onSelect = actions.onModeChange,
         label = { stringResource(it.label()) },
         enabled = state.booth == null,
     )
+}
+
+/** The modes this phone can shoot in, in the order the mode switcher shows them. */
+internal fun CameraUiState.captureModes(): List<CaptureMode> = buildList {
+    add(CaptureMode.PRO)
+    add(CaptureMode.PHOTO)
+    add(CaptureMode.VIDEO)
+    if (capabilities.dualCamera) add(CaptureMode.DUAL)
 }
 
 @Composable

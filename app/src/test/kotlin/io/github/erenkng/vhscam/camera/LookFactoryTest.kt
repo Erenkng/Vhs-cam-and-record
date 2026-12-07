@@ -1,12 +1,17 @@
 package io.github.erenkng.vhscam.camera
 
 import io.github.erenkng.vhscam.core.look.AspectSetting
+import io.github.erenkng.vhscam.core.look.CamcorderEffect
 import io.github.erenkng.vhscam.core.look.CaptureMode
 import io.github.erenkng.vhscam.core.look.Look
+import io.github.erenkng.vhscam.core.look.LookSetting
+import io.github.erenkng.vhscam.core.look.VhsAdjustments
 import io.github.erenkng.vhscam.gl.LookSpec
 import io.github.erenkng.vhscam.gl.VhsSurfaceProcessor
 import io.github.erenkng.vhscam.settings.AppSettings
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -33,6 +38,57 @@ class LookFactoryTest {
             val changed = LookFactory.withIntensity(AppSettings(), look, 0.8f)
             assertEquals(0.8f, LookFactory.intensity(changed, look), 1e-6f)
         }
+    }
+
+    @Test
+    fun eachLooksOwnSettingsReachTheRenderer() {
+        val super8 = LookFactory.withTuning(AppSettings(), Look.SUPER8, LookSetting.SUPER8_SPEED, 1f)
+        assertEquals(24, LookFactory.spec(super8, Look.SUPER8, 0.5f).pictureRate)
+        assertEquals(18, LookFactory.spec(AppSettings(), Look.SUPER8, 0.5f).pictureRate)
+
+        val cctv = LookFactory.withTuning(AppSettings(), Look.CCTV, LookSetting.CCTV_RATE, 2f)
+        assertEquals(1, LookFactory.spec(cctv, Look.CCTV, 0.5f).holdFrames)
+        assertEquals(6, LookFactory.spec(AppSettings(), Look.CCTV, 0.5f).holdFrames)
+        val webcam = LookFactory.withTuning(AppSettings(), Look.WEBCAM, LookSetting.WEBCAM_RATE, 1f)
+        assertEquals(1, LookFactory.spec(webcam, Look.WEBCAM, 0.5f).holdFrames)
+
+        val redFilter = LookFactory.withTuning(AppSettings(), Look.SILVER, LookSetting.BW_FILTER, 2f)
+        val silver = LookFactory.spec(redFilter, Look.SILVER, 0.5f) as LookSpec.FilmStock
+        assertNotEquals((LookFactory.spec(AppSettings(), Look.SILVER, 0.5f) as LookSpec.FilmStock).params.matrix, silver.params.matrix)
+
+        // Settings stay with their look.
+        assertEquals(18, LookFactory.spec(cctv, Look.SUPER8, 0.5f).pictureRate)
+    }
+
+    @Test
+    fun camcorderEffectSettingsReachTheRenderer() {
+        val strobe = AppSettings(effect = CamcorderEffect.STROBE, effectLevels = mapOf(CamcorderEffect.STROBE to 1f))
+        val spec = LookFactory.spec(strobe, Look.VHS, 0.5f) as LookSpec.Vhs
+        assertEquals(1f, spec.effectLevel)
+        // 15 pictures a second instead of the designed 7.5.
+        assertEquals(2, spec.holdFrames)
+        assertEquals(4, LookFactory.spec(AppSettings(effect = CamcorderEffect.STROBE), Look.VHS, 0.5f).holdFrames)
+        // Each effect keeps its own setting.
+        val mosaic = strobe.copy(effect = CamcorderEffect.MOSAIC)
+        assertEquals(0.5f, (LookFactory.spec(mosaic, Look.VHS, 0.5f) as LookSpec.Vhs).effectLevel)
+    }
+
+    @Test
+    fun resetBringsTheLookBackAsDesigned() {
+        val tuned = LookFactory.withIntensity(
+            LookFactory.withTuning(AppSettings(), Look.GAMEBOY, LookSetting.PALETTE, 2f),
+            Look.GAMEBOY,
+            0.9f,
+        )
+        assertFalse(LookFactory.isDefault(tuned, Look.GAMEBOY))
+        assertTrue(LookFactory.isDefault(tuned, Look.FILM))
+        val reset = LookFactory.reset(tuned, Look.GAMEBOY)
+        assertTrue(LookFactory.isDefault(reset, Look.GAMEBOY))
+        assertEquals(AppSettings.DEFAULT_INTENSITY, reset.intensity(Look.GAMEBOY))
+
+        val worn = AppSettings().copy(vhs = VhsAdjustments(wear = 0.9f, tracking = 2f))
+        assertFalse(LookFactory.isDefault(worn, Look.VHS))
+        assertEquals(VhsAdjustments(), LookFactory.reset(worn, Look.VHS).vhs)
     }
 
     @Test

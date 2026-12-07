@@ -20,20 +20,25 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,7 +59,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.erenkng.vhscam.R
 import io.github.erenkng.vhscam.core.look.Look
+import io.github.erenkng.vhscam.settings.AppSettings
 import io.github.erenkng.vhscam.ui.camera.LookBrowserSheet
+import io.github.erenkng.vhscam.ui.camera.LookSettingsControls
 import io.github.erenkng.vhscam.ui.camera.label
 import io.github.erenkng.vhscam.ui.camera.thumbnail
 import io.github.erenkng.vhscam.ui.components.AppSlider
@@ -78,6 +85,7 @@ fun RestyleScreen(viewModel: RestyleViewModel, onBack: () -> Unit) {
         onBack = onBack,
         onLook = viewModel::setLook,
         onIntensity = viewModel::setIntensity,
+        onSettingsChange = viewModel::updateSettings,
         onSave = viewModel::save,
         snackbar = snackbar,
     )
@@ -92,6 +100,7 @@ fun RestyleContent(
     onIntensity: (Float) -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
+    onSettingsChange: ((AppSettings) -> AppSettings) -> Unit = {},
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     // Like the camera and the viewer: dark, so the photo is what stands out.
@@ -127,7 +136,7 @@ fun RestyleContent(
                     }
                 }
                 if (!state.missing) {
-                    Controls(state, onLook, onIntensity, onSave)
+                    Controls(state, onLook, onIntensity, onSettingsChange, onSave)
                 }
             }
         }
@@ -158,10 +167,30 @@ private fun Preview(preview: Bitmap, rendering: Boolean) {
 }
 
 @Composable
-private fun Controls(state: RestyleUiState, onLook: (Look) -> Unit, onIntensity: (Float) -> Unit, onSave: () -> Unit) {
+private fun Controls(
+    state: RestyleUiState,
+    onLook: (Look) -> Unit,
+    onIntensity: (Float) -> Unit,
+    onSettingsChange: ((AppSettings) -> AppSettings) -> Unit,
+    onSave: () -> Unit,
+) {
     var showLooks by rememberSaveable { mutableStateOf(false) }
+    var showTuning by rememberSaveable { mutableStateOf(false) }
     if (showLooks) {
         LookBrowserSheet(options = Look.entries, selected = state.look, onSelect = onLook, onDismiss = { showLooks = false })
+    }
+    if (showTuning) {
+        ModalBottomSheet(onDismissRequest = { showTuning = false }, sheetState = rememberModalBottomSheetState()) {
+            LookSettingsControls(
+                look = state.look,
+                settings = state.settings,
+                onChange = onSettingsChange,
+                enabled = !state.saving,
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
+            )
+        }
     }
     Column(
         modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
@@ -194,6 +223,14 @@ private fun Controls(state: RestyleUiState, onLook: (Look) -> Unit, onIntensity:
                 enabled = !state.saving,
                 modifier = Modifier.weight(1f),
             )
+            // The look's own settings: a Super 8's speed, a lens filter, the 8-bit screen...
+            FilledTonalIconButton(
+                onClick = { showTuning = true },
+                enabled = !state.saving,
+                shapes = IconButtonDefaults.shapes(),
+            ) {
+                Icon(painterResource(R.drawable.ic_tune), contentDescription = stringResource(R.string.look_settings_tune))
+            }
         }
         Button(
             onClick = onSave,
