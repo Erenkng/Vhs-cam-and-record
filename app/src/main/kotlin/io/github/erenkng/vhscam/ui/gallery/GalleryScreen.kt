@@ -369,7 +369,8 @@ private fun Thumbnail(
                     scaleX = scale
                     scaleY = scale
                 }
-                .clip(RoundedCornerShape(corner))
+                // The spring overshoots; a corner can't go below square.
+                .clip(RoundedCornerShape(corner.coerceAtLeast(0.dp)))
                 .background(colors.surfaceContainerHigh)
                 .indication(interaction, ripple()),
         ) {
