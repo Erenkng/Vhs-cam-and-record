@@ -1,5 +1,7 @@
 package io.github.erenkng.vhscam.ui.gallery
 
+import androidx.compose.foundation.layout.aspectRatio
+import io.github.erenkng.vhscam.ui.components.sharedMedia
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -146,7 +148,9 @@ fun ViewerScreen(
             val item = list.getOrNull(page) ?: return@HorizontalPager
             if (item.isVideo) {
                 val active = pager.currentPage == page
-                TapePlayer(item.uri, active = active, onPosition = { if (active) videoPosition = it })
+                Box(Modifier.fillMaxSize().sharedMedia(item.uri.toString())) {
+                    TapePlayer(item.uri, active = active, onPosition = { if (active) videoPosition = it })
+                }
             } else {
                 ZoomableImage(item)
             }
@@ -262,12 +266,16 @@ private fun ZoomableImage(item: CapturedMedia) {
         scale = (scale * zoomChange).coerceIn(1f, 5f)
         offset = if (scale > 1f) offset + panChange else Offset.Zero
     }
+    // Sized to the shot itself, so it grows out of its square in the grid without a jump.
+    val aspect = if (item.width > 0 && item.height > 0) item.width.toFloat() / item.height else null
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
     AsyncImage(
         model = item.uri,
         contentDescription = item.displayName,
-        contentScale = ContentScale.Fit,
+        contentScale = if (aspect != null) ContentScale.Crop else ContentScale.Fit,
         modifier = Modifier
-            .fillMaxSize()
+            .then(if (aspect != null) Modifier.aspectRatio(aspect) else Modifier.fillMaxSize())
+            .sharedMedia(item.uri.toString())
             .pointerInput(Unit) {
                 detectTapGestures(onDoubleTap = {
                     scale = if (scale > 1f) 1f else 2.5f
@@ -282,6 +290,7 @@ private fun ZoomableImage(item: CapturedMedia) {
                 translationY = offset.y
             },
     )
+    }
 }
 
 /** The GIF starts this much before the moment on screen, so it catches what the user saw. */

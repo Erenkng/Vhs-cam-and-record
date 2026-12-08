@@ -1,5 +1,22 @@
 package io.github.erenkng.vhscam.ui.camera
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.semantics.selected
+import kotlin.math.exp
+import kotlin.math.ln
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
@@ -441,14 +458,164 @@ private fun ExposureControl(state: CameraUiState, actions: CameraActions) {
  * phone, like icons.
  */
 @Composable
-fun ZoomPresets(presets: List<Float>, ratio: Float, rotation: Float, onZoom: (Float) -> Unit, modifier: Modifier = Modifier) {
+fun ZoomPresets(
+    presets: List<Float>,
+    ratio: Float,
+    rotation: Float,
+    onZoom: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    max: Float = presets.lastOrNull() ?: 1f,
+) {
     if (presets.size < 2) return
+    val motion = MaterialTheme.motionScheme
+    // Holding a button opens a ruler to slide the zoom along; it folds back after a pause.
+    var ruler by rememberSaveable { mutableStateOf(false) }
+    var touched by remember { mutableIntStateOf(0) }
+    LaunchedEffect(ruler, touched) {
+        if (ruler) {
+            delay(RULER_IDLE_MILLIS)
+            ruler = false
+        }
+    }
+    AnimatedContent(
+        targetState = ruler,
+        transitionSpec = {
+            (fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = 0.7f))
+                .togetherWith(fadeOut(motion.fastEffectsSpec()) + scaleOut(motion.fastSpatialSpec(), targetScale = 0.7f))
+                .using(SizeTransform(clip = false) { _, _ -> motion.defaultSpatialSpec() })
+        },
+        contentAlignment = Alignment.Center,
+        modifier = modifier,
+        label = "zoomRuler",
+    ) { open ->
+        if (open) {
+            ZoomRuler(
+                ratio = ratio,
+                min = presets.first(),
+                max = maxOf(max, presets.last()),
+                marks = presets,
+                rotation = rotation,
+                onZoom = { z ->
+                    touched++
+                    onZoom(z)
+                },
+                onClose = { ruler = false },
+            )
+        } else {
+            ZoomButtons(presets, ratio, rotation, onZoom, onHold = { ruler = true })
+        }
+    }
+}
+
+/**
+ * The zoom ruler: ticks on a log scale slide under a fixed mark as the finger drags, the value
+ * shows above it, and the lens buttons' zooms are the long ticks. Tap the value to fold it away.
+ */
+@Composable
+internal fun ZoomRuler(
+    ratio: Float,
+    min: Float,
+    max: Float,
+    marks: List<Float>,
+    rotation: Float,
+    onZoom: (Float) -> Unit,
+    onClose: () -> Unit,
+) {
+    val haptics = LocalHapticFeedback.current
+    val currentRatio by rememberUpdatedState(ratio)
+    val currentOnZoom by rememberUpdatedState(onZoom)
+    val ticks = remember(min, max) { rulerTicks(min, max) }
+    val label = stringResource(R.string.zoom_value, formatZoom(ratio))
+    val textMeasurer = rememberTextMeasurer()
+    val markStyle = MaterialTheme.typography.labelSmall.copy(color = Color.White)
+    Surface(shape = CircleShape, color = Color.Black.copy(alpha = 0.5f), contentColor = Color.White) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.width(RulerWidth).padding(top = 6.dp, bottom = 4.dp),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLargeEmphasized,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(onClick = onClose)
+                    .padding(horizontal = 12.dp, vertical = 2.dp)
+                    .rotate(rotation),
+            )
+            Canvas(
+                Modifier
+                    .fillMaxWidth()
+                    .height(34.dp)
+                    .pointerInput(min, max) {
+                        val perE = RulerPerE.toPx()
+                        var last = 0
+                        detectHorizontalDragGestures { change, amount ->
+                            change.consume()
+                            // Dragging left brings bigger numbers in, like turning a lens ring.
+                            val next = (currentRatio * exp(-amount / perE)).coerceIn(min, max)
+                            val step = (ln(next) * 10f).roundToInt()
+                            if (step != last) {
+                                last = step
+                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            }
+                            currentOnZoom(next)
+                        }
+                    },
+            ) {
+                val perE = RulerPerE.toPx()
+                val centre = size.width / 2f
+                val now = ln(ratio)
+                ticks.forEach { v ->
+                    val x = centre + (ln(v) - now) * perE
+                    if (x < 0f || x > size.width) return@forEach
+                    // Fade the ticks out towards the ends of the pill.
+                    val fade = (1f - abs(x - centre) / centre).coerceIn(0f, 1f)
+                    val major = marks.any { abs(it - v) < 0.01f }
+                    val h = if (major) 12.dp.toPx() else 6.dp.toPx()
+                    drawLine(
+                        Color.White.copy(alpha = (if (major) 1f else 0.6f) * fade),
+                        Offset(x, 2.dp.toPx()),
+                        Offset(x, 2.dp.toPx() + h),
+                        strokeWidth = if (major) 2.dp.toPx() else 1.dp.toPx(),
+                    )
+                    if (major) {
+                        val text = textMeasurer.measure(formatZoom(v), markStyle)
+                        drawText(
+                            text,
+                            topLeft = Offset(x - text.size.width / 2f, 16.dp.toPx()),
+                            alpha = fade,
+                        )
+                    }
+                }
+                // The fixed mark the zoom is read against.
+                drawLine(
+                    Color(0xFFFFD54F),
+                    Offset(centre, 0f),
+                    Offset(centre, 16.dp.toPx()),
+                    strokeWidth = 2.5.dp.toPx(),
+                    cap = StrokeCap.Round,
+                )
+            }
+        }
+    }
+}
+
+/** Ruler ticks from [min] to [max]: tenths below 2×, halves below 10×, whole numbers above. */
+private fun rulerTicks(min: Float, max: Float): List<Float> = buildList {
+    var v = (min * 10f).roundToInt() / 10f
+    while (v <= max + 0.001f) {
+        add(v)
+        v = ((v + if (v < 2f) 0.1f else if (v < 10f) 0.5f else 1f) * 10f).roundToInt() / 10f
+    }
+}
+
+@Composable
+private fun ZoomButtons(presets: List<Float>, ratio: Float, rotation: Float, onZoom: (Float) -> Unit, onHold: () -> Unit) {
     val haptics = LocalHapticFeedback.current
     val motion = MaterialTheme.motionScheme
     // The active preset is the largest one not above the current zoom.
     val active = presets.lastOrNull { it <= ratio + 0.01f } ?: presets.first()
     Surface(
-        modifier = modifier,
         shape = CircleShape,
         color = Color.Black.copy(alpha = 0.38f),
     ) {
@@ -472,15 +639,22 @@ fun ZoomPresets(presets: List<Float>, ratio: Float, rotation: Float, onZoom: (Fl
                     modifier = Modifier
                         .size(ZoomButtonSize)
                         .clip(CircleShape)
-                        .selectable(
-                            selected = selected,
+                        .combinedClickable(
                             role = Role.Tab,
+                            onLongClickLabel = stringResource(R.string.zoom_ruler),
+                            onLongClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onHold()
+                            },
                             onClick = {
                                 haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                 onZoom(preset)
                             },
                         )
-                        .semantics { contentDescription = description },
+                        .semantics {
+                            contentDescription = description
+                            this.selected = selected
+                        },
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(Modifier.size(disc).background(fill, CircleShape))
@@ -505,6 +679,13 @@ private const val ONION_SKIN_ALPHA = 0.35f
 /** Zoom buttons are round and sit concentric with the pill's round ends. */
 private val ZoomButtonSize = 44.dp
 private val ZoomPillPadding = 4.dp
+
+/** The zoom ruler's width, and how far a drag goes to zoom by e (about 2.7×). */
+private val RulerWidth = 280.dp
+private val RulerPerE = 120.dp
+
+/** The ruler folds back into the buttons this long after the last change. */
+private const val RULER_IDLE_MILLIS = 2_500L
 
 private fun formatZoom(value: Float): String =
     if (abs(value - value.roundToInt()) < 0.05f) value.roundToInt().toString() else String.format(Locale.US, "%.1f", value)

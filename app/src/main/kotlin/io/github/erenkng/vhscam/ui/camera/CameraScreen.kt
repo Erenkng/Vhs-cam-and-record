@@ -834,6 +834,8 @@ private fun BottomControls(
             ratio = state.effectiveZoom,
             rotation = iconRotation,
             onZoom = actions.onZoom,
+            // Digital zoom goes past the lens, but not so far that the picture is only blocks.
+            max = minOf(state.mainZoom.max * if (state.digitalZoomAvailable) CameraViewModel.DIGITAL_ZOOM_MAX else 1f, ZOOM_RULER_MAX),
         )
         // While recording only the shutter row stays: nothing to change mid-take.
         AnimatedVisibility(
@@ -933,6 +935,9 @@ private sealed interface ModeChoice {
 
     data object More : ModeChoice
 }
+
+/** The zoom ruler stops here. */
+private const val ZOOM_RULER_MAX = 20f
 
 /** The modes this phone can shoot in, in the order the mode switcher shows them. */
 internal fun CameraUiState.captureModes(): List<CaptureMode> = buildList {
