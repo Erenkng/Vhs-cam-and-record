@@ -16,6 +16,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -46,6 +47,9 @@ import io.github.erenkng.vhscam.settings.VideoQuality
 import io.github.erenkng.vhscam.ui.components.ConnectedToggleGroup
 import io.github.erenkng.vhscam.ui.components.groupToggleColors
 import io.github.erenkng.vhscam.ui.components.groupedRowColors
+import io.github.erenkng.vhscam.update.UpdateState
+import io.github.erenkng.vhscam.update.Updater
+import java.io.File
 import kotlinx.coroutines.launch
 
 @Composable
@@ -57,6 +61,8 @@ fun SettingsScreen(onBack: () -> Unit, onOpenLicenses: () -> Unit) {
     val versionName = remember { context.versionName() }
     var originalsBytes by remember { mutableLongStateOf(0L) }
     LaunchedEffect(Unit) { originalsBytes = container.originals.sizeBytes() }
+    var update by remember { mutableStateOf<UpdateState>(UpdateState.Idle) }
+    var downloaded by remember { mutableStateOf<File?>(null) }
     SettingsContent(
         settings = settings,
         versionName = versionName,
@@ -64,6 +70,35 @@ fun SettingsScreen(onBack: () -> Unit, onOpenLicenses: () -> Unit) {
         onBack = onBack,
         onOpenLicenses = onOpenLicenses,
         originalsBytes = originalsBytes,
+        update = update,
+        onUpdate = {
+            when (val now = update) {
+                is UpdateState.Available -> {
+                    val ready = downloaded
+                    if (ready != null && ready.exists()) {
+                        Updater.install(context, ready)
+                    } else {
+                        scope.launch {
+                            update = UpdateState.Downloading(now.release, null)
+                            update = runCatching {
+                                val apk = Updater.download(context, now.release) { p ->
+                                    update = UpdateState.Downloading(now.release, p)
+                                }
+                                downloaded = apk
+                                Updater.install(context, apk)
+                                UpdateState.Available(now.release)
+                            }.getOrDefault(UpdateState.Failed)
+                        }
+                    }
+                }
+                is UpdateState.Downloading, UpdateState.Checking -> Unit
+                else -> scope.launch {
+                    update = UpdateState.Checking
+                    update = runCatching { Updater.check(versionName) }
+                        .fold({ it?.let(UpdateState::Available) ?: UpdateState.UpToDate }, { UpdateState.Failed })
+                }
+            }
+        },
         onClearOriginals = {
             scope.launch {
                 container.originals.clear()
@@ -93,6 +128,8 @@ fun SettingsContent(
     modifier: Modifier = Modifier,
     originalsBytes: Long = 0L,
     onClearOriginals: () -> Unit = {},
+    update: UpdateState = UpdateState.Idle,
+    onUpdate: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -205,7 +242,7 @@ fun SettingsContent(
             header(R.string.settings_about)
             item {
                 SegmentedListItem(
-                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
+                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 3),
                     colors = groupedRowColors(),
                     leadingContent = { Icon(painterResource(R.drawable.ic_info), contentDescription = null) },
                     supportingContent = { Text(versionName) },
@@ -214,9 +251,51 @@ fun SettingsContent(
                 }
             }
             item {
+                // Checks the releases page; a newer version downloads and installs over this one.
+                SegmentedListItem(
+                    onClick = onUpdate,
+                    enabled = update != UpdateState.Checking && update !is UpdateState.Downloading,
+                    shapes = ListItemDefaults.segmentedShapes(index = 1, count = 3),
+                    colors = groupedRowColors(),
+                    leadingContent = { Icon(painterResource(R.drawable.ic_system_update), contentDescription = null) },
+                    supportingContent = {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                when (update) {
+                                    UpdateState.Idle -> stringResource(R.string.update_help)
+                                    UpdateState.Checking -> stringResource(R.string.update_checking)
+                                    UpdateState.UpToDate -> stringResource(R.string.update_none)
+                                    is UpdateState.Available -> stringResource(R.string.update_available, update.release.version)
+                                    is UpdateState.Downloading -> stringResource(R.string.update_downloading, update.release.version)
+                                    UpdateState.Failed -> stringResource(R.string.update_failed)
+                                },
+                            )
+                            when (update) {
+                                is UpdateState.Downloading -> {
+                                    val progress = update.progress
+                                    if (progress != null) {
+                                        LinearWavyProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+                                    } else {
+                                        LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+                                    }
+                                }
+                                UpdateState.Checking -> LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+                                else -> Unit
+                            }
+                        }
+                    },
+                ) {
+                    Text(
+                        stringResource(
+                            if (update is UpdateState.Available) R.string.update_install else R.string.update_check,
+                        ),
+                    )
+                }
+            }
+            item {
                 SegmentedListItem(
                     onClick = onOpenLicenses,
-                    shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
+                    shapes = ListItemDefaults.segmentedShapes(index = 2, count = 3),
                     colors = groupedRowColors(),
                     leadingContent = { Icon(painterResource(R.drawable.ic_description), contentDescription = null) },
                     supportingContent = { Text(stringResource(R.string.licenses_help)) },

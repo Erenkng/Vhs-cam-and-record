@@ -223,7 +223,6 @@ private fun <T> ModeRow(
     enabled: Boolean,
 ) {
     val motion = MaterialTheme.motionScheme
-    val colors = MaterialTheme.colorScheme
     val haptics = LocalHapticFeedback.current
     val index = options.indexOf(selected).coerceAtLeast(0)
     val currentIndex by rememberUpdatedState(index)
@@ -272,7 +271,7 @@ private fun <T> ModeRow(
                 .fillMaxHeight()
                 .padding(horizontal = 4.dp, vertical = 6.dp)
                 .graphicsLayer { alpha = if (enabled) 1f else 0.5f }
-                .background(colors.primaryContainer, CircleShape),
+                .background(Color.White.copy(alpha = 0.2f), CircleShape),
         )
         Row(Modifier.selectableGroup()) {
             options.forEachIndexed { i, option ->
@@ -289,9 +288,8 @@ private fun <T> ModeRow(
 
 @Composable
 private fun ModeItem(text: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
     val textColor by animateColorAsState(
-        if (selected) colors.onPrimaryContainer else Color.White.copy(alpha = if (enabled) 0.82f else 0.4f),
+        if (selected) Color.White else Color.White.copy(alpha = if (enabled) 0.7f else 0.4f),
         MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "text",
     )
@@ -309,12 +307,12 @@ private fun ModeItem(text: String, selected: Boolean, enabled: Boolean, onClick:
             style = if (selected) MaterialTheme.typography.labelLargeEmphasized else MaterialTheme.typography.labelLarge,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 10.dp),
+            modifier = Modifier.padding(horizontal = 6.dp),
         )
     }
 }
 
-private val MODE_WIDTH = 88.dp
+private val MODE_WIDTH = 80.dp
 
 /** Tall enough to tap comfortably; the pill inside stays slim. */
 private val MODE_HEIGHT = 48.dp
@@ -369,7 +367,7 @@ private fun DialItem(text: String, selected: Boolean, enabled: Boolean, onClick:
 /**
  * Round thumbnails of what each option looks like, with its name under it, like a camera's
  * filter picker. The chosen one grows and gets a ring; with [onSelectedClick] it also gets a
- * small grid badge, and tapping it opens the full list.
+ * small badge ([badgeIcon]) showing what tapping it opens.
  */
 @Composable
 fun <T> ThumbnailDial(
@@ -382,6 +380,7 @@ fun <T> ThumbnailDial(
     enabled: Boolean = true,
     onSelectedClick: (() -> Unit)? = null,
     selectedClickLabel: String? = null,
+    badgeIcon: Int = R.drawable.ic_grid_view,
 ) {
     SnapDial(
         options, selected, onSelect, itemWidth = THUMB_WIDTH, height = 74.dp, modifier = modifier, enabled = enabled,
@@ -423,9 +422,9 @@ fun <T> ThumbnailDial(
                         .padding(if (chosen) 4.dp else 0.dp)
                         .clip(CircleShape),
                 )
-                // The chosen look opens the whole list.
+                // What tapping the chosen look opens.
                 Icon(
-                    painterResource(R.drawable.ic_grid_view),
+                    painterResource(badgeIcon),
                     contentDescription = null,
                     tint = colors.onPrimary,
                     modifier = Modifier

@@ -258,6 +258,15 @@
         <item quantity="one">%d look</item>
         <item quantity="other">%d looks</item>
     </plurals>
+    <string name="update_check">Check for updates</string>
+    <string name="update_help">Looks for a newer version on the app\'s releases page</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_none">You have the latest version</string>
+    <string name="update_available">Version %1$s is ready. Tap to download and install it; your settings and shots stay.</string>
+    <string name="update_install">Update now</string>
+    <string name="update_downloading">Downloading version %1$s…</string>
+    <string name="update_failed">Couldn\'t check. Are you online? Tap to try again.</string>
+    <string name="mode_more">More</string>
     <string name="looks_open">Show all looks</string>
     <string name="look_records_video">Records video</string>
     <string name="category_home_video">Home video</string>

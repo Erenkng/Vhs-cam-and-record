@@ -355,6 +355,7 @@ private fun CameraLayout(
             proSetting = proSetting,
             onProSetting = { setting -> proSetting = if (proSetting == setting) null else setting },
             onOpenLooks = { showLooks = true },
+            onOpenLookSettings = { showEffects = true },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
@@ -818,6 +819,7 @@ private fun BottomControls(
     proSetting: ProSetting?,
     onProSetting: (ProSetting) -> Unit,
     onOpenLooks: () -> Unit,
+    onOpenLookSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val motion = MaterialTheme.motionScheme
@@ -841,7 +843,7 @@ private fun BottomControls(
         ) {
             // The mode switcher's tall touch area already leaves room around its pill.
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                ChoicePanels(state, actions, proSetting, onProSetting, onOpenLooks)
+                ChoicePanels(state, actions, proSetting, onProSetting, onOpenLooks, onOpenLookSettings)
             }
         }
         ShutterRow(state, actions, iconRotation)
@@ -856,6 +858,7 @@ private fun ChoicePanels(
     proSetting: ProSetting?,
     onProSetting: (ProSetting) -> Unit,
     onOpenLooks: () -> Unit,
+    onOpenLookSettings: () -> Unit,
 ) {
     val motion = MaterialTheme.motionScheme
     // Looks to pick from, Pro mode's manual controls, or the stop-motion reel. While an
@@ -895,20 +898,40 @@ private fun ChoicePanels(
                     image = { it.thumbnail() },
                     label = { stringResource(it.label()) },
                     enabled = state.booth == null,
-                    onSelectedClick = onOpenLooks,
-                    selectedClickLabel = stringResource(R.string.looks_open),
+                    // The chosen look opens its own settings; "More" in the mode bar lists them all.
+                    onSelectedClick = onOpenLookSettings,
+                    selectedClickLabel = stringResource(R.string.look_settings_tune),
+                    badgeIcon = R.drawable.ic_tune,
                 )
             }
         }
     }
 
+    // The modes, then "More", which opens every look in a grid.
     LookDial(
-        options = state.captureModes(),
-        selected = state.settings.mode,
-        onSelect = actions.onModeChange,
-        label = { stringResource(it.label()) },
+        options = state.captureModes().map { ModeChoice.Mode(it) } + ModeChoice.More,
+        selected = ModeChoice.Mode(state.settings.mode),
+        onSelect = { choice ->
+            when (choice) {
+                is ModeChoice.Mode -> actions.onModeChange(choice.mode)
+                ModeChoice.More -> onOpenLooks()
+            }
+        },
+        label = { choice ->
+            when (choice) {
+                is ModeChoice.Mode -> stringResource(choice.mode.label())
+                ModeChoice.More -> stringResource(R.string.mode_more)
+            }
+        },
         enabled = state.booth == null,
     )
+}
+
+/** An entry in the mode bar: a capture mode, or "More" at its end. */
+private sealed interface ModeChoice {
+    data class Mode(val mode: CaptureMode) : ModeChoice
+
+    data object More : ModeChoice
 }
 
 /** The modes this phone can shoot in, in the order the mode switcher shows them. */
@@ -975,6 +998,11 @@ private fun ShutterRow(state: CameraUiState, actions: CameraActions, iconRotatio
             FilledTonalIconButton(
                 onClick = actions.onFlip,
                 shapes = IconButtonDefaults.shapes(),
+                // A plain grey disc, like the phone's own camera.
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = Color.White.copy(alpha = 0.2f),
+                    contentColor = Color.White,
+                ),
                 modifier = Modifier.size(56.dp),
                 enabled = state.capabilities.hasFrontCamera,
             ) {
