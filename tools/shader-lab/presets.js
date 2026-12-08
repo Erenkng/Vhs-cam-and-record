@@ -144,3 +144,45 @@ Object.assign(FILM_STOCKS, {
     mount: 1,
   },
 });
+
+// Medium-format toy camera (ToyParams.FILMS): colour, cross-processed, black and white.
+export const TOY_FILMS = [
+  { saturation: 1.25, contrast: 1.2, shadowTint: [0.92, 1, 1.06], highlightTint: [1.06, 1, 0.88], cross: 0, grain: 0.09, grainSize: 1.8 },
+  { saturation: 1.35, contrast: 1.35, shadowTint: [0.84, 0.95, 1.16], highlightTint: [1.08, 1.06, 0.76], cross: 1, grain: 0.09, grainSize: 1.8 },
+  { saturation: 0, contrast: 1.3, shadowTint: [1, 1, 1], highlightTint: [1.02, 1, 0.96], cross: 0, grain: 0.12, grainSize: 2 },
+];
+export const TOY = { ...TOY_FILMS[0], leak: 0.6, vignette: 0.6, softness: 0.8, border: 1 };
+
+// 1850s wet plates (TintypeParams.PLATES): tintype, ambrotype, daguerreotype.
+export const PLATES = [
+  { shadow: [0.055, 0.048, 0.04], mid: [0.36, 0.32, 0.255], highlight: [0.8, 0.74, 0.6], tarnish: 0 },
+  { shadow: [0.035, 0.035, 0.04], mid: [0.42, 0.41, 0.38], highlight: [0.9, 0.87, 0.79], tarnish: 0 },
+  { shadow: [0.12, 0.13, 0.15], mid: [0.47, 0.49, 0.51], highlight: [0.86, 0.88, 0.9], tarnish: 0.6 },
+];
+export const TINTYPE = { ...PLATES[0], exposure: 0, contrast: 1.2, edge: 0.6, swirl: 0.6, dust: 0.5 };
+
+// Thermal imaging camera (HeatParams.PALETTES): iron, rainbow, white hot, black hot.
+export const HEAT_PALETTES = [
+  [[0.02, 0, 0.07], [0.33, 0, 0.55], [0.85, 0.16, 0.26], [1, 0.6, 0], [1, 0.98, 0.82]],
+  [[0.04, 0.02, 0.38], [0, 0.58, 0.92], [0.15, 0.84, 0.22], [1, 0.84, 0], [1, 0.12, 0.08]],
+  [[0.03, 0.03, 0.03], [0.26, 0.26, 0.26], [0.5, 0.5, 0.5], [0.75, 0.75, 0.75], [1, 1, 1]],
+  [[1, 1, 1], [0.75, 0.75, 0.75], [0.5, 0.5, 0.5], [0.26, 0.26, 0.26], [0.03, 0.03, 0.03]],
+];
+export const HEAT = { palette: HEAT_PALETTES[0], bodyHeat: 0.6, contrast: 1.25, edges: 0.45, noise: 0.05, hud: true };
+
+// Broken digital video.
+export const GLITCH = { split: 0.008, tearing: 0.5, blocks: 0.35, crush: 0.25, rate: 6, noise: 0.05 };
+
+// Lens filters and effects (LensPresets).
+export const FISHEYE = { circle: true, bulge: 1, fringe: 1, softness: 0.4, vignette: 0.45 };
+export const STARBURST = {
+  points: 6, length: 0.2, threshold: 0.82, angle: 0.26, rainbow: 0, strength: 1, glow: 0.45, diffusion: 0.3,
+};
+export const PRISM = { shape: 0, spread: 0.22, copies: 0.5, dispersion: 0.5, angle: 0, contrast: 1.08 };
+export const KALEIDOSCOPE = { segments: 6, zoom: 1, angle: 0, tube: true, spin: 0, saturation: 1.15, seams: 0.5 };
+export const ANAGLYPH = { glasses: 0, depth: 0.026, pop: 0.5, saturation: 0.5, halftone: 0, contrast: 1.06 };
+// Red, pink, blue, green and yellow gels.
+export const GELS = [[1, 0.18, 0.22], [1, 0.3, 0.78], [0.28, 0.5, 1], [0.35, 1, 0.45], [1, 0.85, 0.25]];
+export const COLOR_FLASH = {
+  gel: GELS[0], flash: 0.75, reach: 0.42, ambient: 0.42, contrast: 1.12, grain: 0.07, grainSize: 1.6, vignette: 0.35,
+};

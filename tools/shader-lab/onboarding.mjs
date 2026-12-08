@@ -50,6 +50,16 @@ const samples = [
   { name: 'flip', look: 'FLIP' },
   // Print dots are crisp only at whole multiples of the 384 dot head.
   { name: 'thermal', look: 'THERMAL', outWidth: 768 },
+  { name: 'toy', look: 'TOY', seed: 0.62 },
+  { name: 'tintype', look: 'TINTYPE', seed: 0.37 },
+  { name: 'heat', look: 'HEAT' },
+  { name: 'glitch', look: 'GLITCH' },
+  { name: 'fisheye', look: 'FISHEYE' },
+  { name: 'starburst', look: 'STARBURST' },
+  { name: 'prism', look: 'PRISM' },
+  { name: 'kaleidoscope', look: 'KALEIDOSCOPE' },
+  { name: 'anaglyph', look: 'ANAGLYPH' },
+  { name: 'color_flash', look: 'COLOR_FLASH' },
   // The camcorder effects, without the VCR's text: the onboarding draws a live camcorder
   // display over them, so the digital zoom moves only the picture.
   { name: 'fx_none', look: 'VHS', osd: {} },

@@ -14,6 +14,7 @@ import io.github.erenkng.vhscam.core.look.VhsAdjustments
 import io.github.erenkng.vhscam.core.media.StopMotion
 import io.github.erenkng.vhscam.core.osd.ClockStyle
 import io.github.erenkng.vhscam.core.osd.DateOrder
+import io.github.erenkng.vhscam.core.osd.StampColor
 
 enum class FlashSetting { OFF, AUTO, ON }
 
@@ -66,6 +67,9 @@ data class AppSettings(
     val clockStyle: ClockStyle = ClockStyle.H12,
     /** Offset of the camcorder clock from real time, or null to show the real date. */
     val clockOffsetMillis: Long? = null,
+    /** The user's own words on the date stamp, e.g. "YAZ TATİLİ" (see StampText); empty for none. */
+    val stampText: String = "",
+    val stampColor: StampColor = StampColor.LOOK,
     val playOsd: Boolean = false,
     val counterOsd: Boolean = false,
     val microphone: Boolean = true,

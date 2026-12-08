@@ -123,6 +123,39 @@ export function drawDayScene(canvas, seed = 2004) {
   ctx.putImageData(image, 0, 0);
 }
 
+/** A street at night: dark towers, lit windows and a few bright lamps, for the star filter. */
+export function drawNightScene(canvas, seed = 1998) {
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width;
+  const h = canvas.height;
+  const rand = rng(seed);
+  const sky = ctx.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, '#060818');
+  sky.addColorStop(1, '#1a1426');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#0d0d14';
+  for (let i = 0; i < 8; i++) ctx.fillRect(i * w * 0.13, h * (0.43 - (i % 3) * 0.1), w * 0.11, h);
+  for (let i = 0; i < 120; i++) {
+    ctx.fillStyle = rand() < 0.5 ? '#ffd27a' : '#9fd0ff';
+    ctx.fillRect(w * (0.01 + rand() * 0.97), h * (0.38 + rand() * 0.42), w * 0.009, h * 0.015);
+  }
+  const lamps = [[0.19, 0.58, '#fff3c4'], [0.5, 0.54, '#ffffff'], [0.78, 0.6, '#ffb870'], [0.9, 0.25, '#ffffff'], [0.35, 0.75, '#ff6a6a']];
+  for (const [x, y, color] of lamps) {
+    const r = ctx.createRadialGradient(x * w, y * h, 0, x * w, y * h, h * 0.033);
+    r.addColorStop(0, color);
+    r.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = r;
+    ctx.beginPath();
+    ctx.arc(x * w, y * h, h * 0.033, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(x * w, y * h, h * 0.006, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 function outlined(ctx, text, x, y, size, fill) {
   ctx.font = `${size}px VT323`;
   ctx.textAlign = 'center';
@@ -161,12 +194,12 @@ function drawMark(ctx, s, mark) {
  * [anchor] 'top' or 'bottom' shows that end of a tall result (a receipt, an instant photo).
  */
 window.thumbnailDataUrl = async ({
-  look, size = 192, anchor = 'centre', fit = 'cover', zoom = 1, focus = null, mark, outWidth = 480, ...opts
+  look, size = 192, anchor = 'centre', fit = 'cover', zoom = 1, focus = null, mark, outWidth = 480, night = false, ...opts
 }) => {
   const scene = document.createElement('canvas');
   scene.width = 1200;
   scene.height = 900;
-  drawDayScene(scene);
+  if (night) drawNightScene(scene); else drawDayScene(scene);
   const rendered = await window.renderCanvas({ ...opts, look, imageUrl: scene.toDataURL('image/png'), outWidth });
   const out = document.createElement('canvas');
   out.width = size;

@@ -24,7 +24,19 @@ class LookTuningTest {
         Look.FLIP -> PhotoLookPresets.flipPhone(intensity, tuning)
         Look.THERMAL -> PhotoLookPresets.thermal(intensity, tuning)
         Look.CCTV -> PhotoLookPresets.cctv(intensity, tuning)
-        else -> FilmStocks.params(look, intensity, tuning)
+        Look.TOY -> PhotoLookPresets.toy(intensity, tuning)
+        Look.TINTYPE -> PhotoLookPresets.tintype(intensity, tuning)
+        Look.HEAT -> PhotoLookPresets.heat(intensity, tuning)
+        Look.GLITCH -> PhotoLookPresets.glitch(intensity, tuning)
+        Look.FISHEYE -> LensPresets.fisheye(intensity, tuning)
+        Look.STARBURST -> LensPresets.starburst(intensity, tuning)
+        Look.PRISM -> LensPresets.prism(intensity, tuning)
+        Look.KALEIDOSCOPE -> LensPresets.kaleidoscope(intensity, tuning)
+        Look.ANAGLYPH -> LensPresets.anaglyph(intensity, tuning)
+        Look.COLOR_FLASH -> LensPresets.colorFlash(intensity, tuning)
+        Look.GOLD, Look.PORTRAIT, Look.CINE, Look.RED_GRAIN, Look.REDSCALE, Look.SILVER, Look.AEROCHROME, Look.CROSS,
+        Look.SLIDE,
+        -> FilmStocks.params(look, intensity, tuning)
     }
 
     /** Values other than the default that [setting] can take. */

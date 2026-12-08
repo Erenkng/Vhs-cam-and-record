@@ -536,8 +536,9 @@ private fun ToolsTopBar(
                 actions.onSettingsChange { it.copy(timer = next) }
             },
         )
-        // Only the VHS look and video let you pick the frame; other looks have their own (3:2 film, square instant).
-        val aspectChoice = filming || look == Look.VHS
+        // Video, and looks without a frame of their own (VHS, the lens filters), let you pick the
+        // frame; other looks have their own (3:2 film, square instant).
+        val aspectChoice = filming || look.cropAspect == null
         IconButton(
             onClick = {
                 val next = if (settings.aspect == AspectSetting.RATIO_4_3) AspectSetting.RATIO_16_9 else AspectSetting.RATIO_4_3
@@ -650,7 +651,7 @@ private fun EffectsToggle(state: CameraUiState, iconRotation: Float, effectRowOp
 /** "3:2" for a look's own frame. */
 private fun aspectLabel(aspect: Float?): String {
     val ratio = aspect ?: (4f / 3f)
-    val known = listOf(4 to 3, 16 to 9, 3 to 2, 1 to 1, 8 to 7)
+    val known = listOf(4 to 3, 16 to 9, 3 to 2, 1 to 1, 8 to 7, 5 to 4)
     val (w, h) = known.minBy { (w, h) -> kotlin.math.abs(w.toFloat() / h - ratio) }
     return "$w:$h"
 }
@@ -1083,6 +1084,16 @@ fun Look.sample(): Int = when (this) {
     Look.FLIP -> R.drawable.onboarding_flip
     Look.THERMAL -> R.drawable.onboarding_thermal
     Look.CCTV -> R.drawable.onboarding_cctv
+    Look.TOY -> R.drawable.onboarding_toy
+    Look.TINTYPE -> R.drawable.onboarding_tintype
+    Look.HEAT -> R.drawable.onboarding_heat
+    Look.GLITCH -> R.drawable.onboarding_glitch
+    Look.FISHEYE -> R.drawable.onboarding_fisheye
+    Look.STARBURST -> R.drawable.onboarding_starburst
+    Look.PRISM -> R.drawable.onboarding_prism
+    Look.KALEIDOSCOPE -> R.drawable.onboarding_kaleidoscope
+    Look.ANAGLYPH -> R.drawable.onboarding_anaglyph
+    Look.COLOR_FLASH -> R.drawable.onboarding_color_flash
 }
 
 /**
@@ -1114,6 +1125,16 @@ fun Look.thumbnail(): Int = when (this) {
     Look.FLIP -> R.drawable.thumb_flip
     Look.THERMAL -> R.drawable.thumb_thermal
     Look.CCTV -> R.drawable.thumb_cctv
+    Look.TOY -> R.drawable.thumb_toy
+    Look.TINTYPE -> R.drawable.thumb_tintype
+    Look.HEAT -> R.drawable.thumb_heat
+    Look.GLITCH -> R.drawable.thumb_glitch
+    Look.FISHEYE -> R.drawable.thumb_fisheye
+    Look.STARBURST -> R.drawable.thumb_starburst
+    Look.PRISM -> R.drawable.thumb_prism
+    Look.KALEIDOSCOPE -> R.drawable.thumb_kaleidoscope
+    Look.ANAGLYPH -> R.drawable.thumb_anaglyph
+    Look.COLOR_FLASH -> R.drawable.thumb_color_flash
 }
 
 fun Look.label(): Int = when (this) {
@@ -1141,6 +1162,16 @@ fun Look.label(): Int = when (this) {
     Look.FLIP -> R.string.look_flip
     Look.THERMAL -> R.string.look_thermal
     Look.CCTV -> R.string.look_cctv
+    Look.TOY -> R.string.look_toy
+    Look.TINTYPE -> R.string.look_tintype
+    Look.HEAT -> R.string.look_heat
+    Look.GLITCH -> R.string.look_glitch
+    Look.FISHEYE -> R.string.look_fisheye
+    Look.STARBURST -> R.string.look_starburst
+    Look.PRISM -> R.string.look_prism
+    Look.KALEIDOSCOPE -> R.string.look_kaleidoscope
+    Look.ANAGLYPH -> R.string.look_anaglyph
+    Look.COLOR_FLASH -> R.string.look_color_flash
 }
 
 fun CamcorderEffect.label(): Int = when (this) {

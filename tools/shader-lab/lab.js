@@ -2,7 +2,9 @@
 // The pass graph mirrors app/src/main/kotlin/.../gl/LookRenderer.kt.
 
 import * as Presets from './presets.js';
-import { drawCamcorderStamp, drawCctvOverlay, drawDigitalStamp, drawDvOverlay, drawFilmStamp, drawVcrOverlay } from './osd.js';
+import {
+  drawCamcorderStamp, drawCctvOverlay, drawDigitalStamp, drawDvOverlay, drawFilmStamp, drawHeatOverlay, drawVcrOverlay,
+} from './osd.js';
 
 const SHADERS = '../../app/src/main/assets/shaders/';
 const LOOK_ASPECT = {
@@ -11,14 +13,19 @@ const LOOK_ASPECT = {
   GOLD: 3 / 2, PORTRAIT: 3 / 2, CINE: 3 / 2, RED_GRAIN: 3 / 2, REDSCALE: 3 / 2,
   SILVER: 3 / 2, AEROCHROME: 3 / 2, CROSS: 3 / 2, SLIDE: 3 / 2,
   MAVICA: 4 / 3, FLIP: 11 / 9, THERMAL: 4 / 3,
+  TOY: 1, TINTYPE: 5 / 4, HEAT: 4 / 3, GLITCH: 4 / 3, FISHEYE: 1, STARBURST: 4 / 3, PRISM: 4 / 3,
+  KALEIDOSCOPE: 1, ANAGLYPH: 4 / 3, COLOR_FLASH: 4 / 3,
 };
 // Height of the working frame per look (mirrors Look.workLines in the app).
 const WORK_LINES = {
   VHS: 480, SUPER8: 540, MINIDV: 480, NIGHTSHOT: 480, CRT: 720, GAMEBOY: 112, WEBCAM: 240, CCTV: 288,
-  MAVICA: 480, FLIP: 144, THERMAL: 288,
+  MAVICA: 480, FLIP: 144, THERMAL: 288, HEAT: 240,
 };
 // Looks whose film data back prints the date in orange.
-const FILM_STAMP = new Set(['FILM', 'DISPOSABLE', 'GOLD', 'PORTRAIT', 'CINE', 'RED_GRAIN', 'REDSCALE', 'SILVER', 'AEROCHROME', 'CROSS', 'SLIDE']);
+const FILM_STAMP = new Set([
+  'FILM', 'DISPOSABLE', 'GOLD', 'PORTRAIT', 'CINE', 'RED_GRAIN', 'REDSCALE', 'SILVER', 'AEROCHROME', 'CROSS', 'SLIDE',
+  'COLOR_FLASH',
+]);
 const EFFECTS = { NONE: 0, NIGHT: 1, SEPIA: 2, MONO: 3 };
 const UINT_UNIFORMS = new Set(['uFrame']);
 
@@ -71,6 +78,18 @@ export class LookLab {
       flipphone: await load('flipphone.frag'),
       thermal: await load('thermal.frag'),
       mavica: await load('mavica.frag'),
+      toy: await load('toy.frag'),
+      tintype: await load('tintype.frag'),
+      heat: await load('heat.frag'),
+      glitch: await load('glitch.frag'),
+      fisheye: await load('fisheye.frag'),
+      starPoints: await load('star_points.frag'),
+      starRays: await load('star_rays.frag'),
+      starburst: await load('starburst.frag'),
+      prism: await load('prism.frag'),
+      kaleidoscope: await load('kaleidoscope.frag'),
+      anaglyph: await load('anaglyph.frag'),
+      colorFlash: await load('colorflash.frag'),
     };
     this.vao = gl.createVertexArray();
     gl.bindVertexArray(this.vao);
@@ -197,12 +216,14 @@ export class LookLab {
       if ((look === 'VHS' || look === 'NIGHTSHOT') && osd.dateText) drawCamcorderStamp(ctx, w, h, osd);
       if (FILM_STAMP.has(look) && osd.filmText) drawFilmStamp(ctx, w, h, osd.filmText);
     });
+    const heat = { ...Presets.HEAT, ...overrides };
     const overlay = this.osdTexture(Math.round(720 * aspect), 720, (ctx, w, h) => {
       if (look === 'VHS') drawVcrOverlay(ctx, w, h, { ...osd, speed });
       // The digital stamp is written after in-camera processing, so it stays crisp.
       if (look === 'CCD' && osd.ccdText) drawDigitalStamp(ctx, w, h, osd.ccdText);
       if (look === 'CCTV') drawCctvOverlay(ctx, w, h, { stamp: osd.cctvText });
       if (look === 'MINIDV') drawDvOverlay(ctx, w, h, osd);
+      if (look === 'HEAT' && heat.hud) drawHeatOverlay(ctx, w, h, heat.palette);
     });
 
     const a = this.target(W, H);
@@ -324,6 +345,76 @@ export class LookLab {
       }, { uSrc: a.tex, uGlow: glow.tex });
       gl.bindTexture(gl.TEXTURE_2D, out.tex);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    } else if (look === 'TOY') {
+      const p = { ...Presets.TOY, ...overrides };
+      this.draw(this.programs.toy, out, {
+        uSrcSize: [W, H], uScale: H / 1600, uFrame: frame, uSeed: seed, uSaturation: p.saturation, uContrast: p.contrast,
+        uShadowTint: p.shadowTint, uHighlightTint: p.highlightTint, uCross: p.cross, uLeak: p.leak, uVignette: p.vignette,
+        uSoftness: p.softness, uBorder: p.border, uGrain: p.grain, uGrainSize: p.grainSize,
+      }, { uSrc: a.tex });
+    } else if (look === 'TINTYPE') {
+      const p = { ...Presets.TINTYPE, ...overrides };
+      this.draw(this.programs.tintype, out, {
+        uSrcSize: [W, H], uScale: H / 1600, uSeed: seed, uExposure: p.exposure, uContrast: p.contrast,
+        uShadow: p.shadow, uMid: p.mid, uHighlight: p.highlight, uEdge: p.edge, uSwirl: p.swirl, uDust: p.dust,
+        uTarnish: p.tarnish,
+      }, { uSrc: a.tex });
+    } else if (look === 'HEAT') {
+      const p = { ...Presets.HEAT, ...overrides };
+      const palette = Object.fromEntries(p.palette.map((c, i) => [`uPalette[${i}]`, c]));
+      this.draw(this.programs.heat, out, {
+        uSrcSize: [W, H], uFrame: frame, ...palette, uBodyHeat: p.bodyHeat, uContrast: p.contrast, uEdge: p.edges,
+        uNoise: p.noise,
+      }, { uSrc: a.tex });
+    } else if (look === 'GLITCH') {
+      const p = { ...Presets.GLITCH, ...overrides };
+      this.draw(this.programs.glitch, out, {
+        uSrcSize: [W, H], uScale: H / 720, uFrame: frame, uTime: time, uSplit: p.split, uTearing: p.tearing,
+        uBlocks: p.blocks, uCrush: p.crush, uRate: p.rate, uNoise: p.noise,
+      }, { uSrc: a.tex });
+    } else if (look === 'FISHEYE') {
+      const p = { ...Presets.FISHEYE, ...overrides };
+      this.draw(this.programs.fisheye, out, {
+        uSrcSize: [W, H], uCircle: p.circle ? 1 : 0, uBulge: p.bulge, uFringe: p.fringe, uSoftness: p.softness,
+        uVignette: p.vignette,
+      }, { uSrc: a.tex });
+    } else if (look === 'STARBURST') {
+      const p = { ...Presets.STARBURST, ...overrides };
+      const points = this.target(Math.round(W / 4), Math.round(H / 4));
+      this.draw(this.programs.starPoints, points, { uSrcSize: [W, H], uThreshold: p.threshold }, { uSrc: a.tex });
+      const rays = this.target(Math.round(W / 2), Math.round(H / 2));
+      this.draw(this.programs.starRays, rays, {
+        uSrcSize: [W, H], uFrame: frame, uLines: p.points / 2, uLength: p.length, uAngle: p.angle, uRainbow: p.rainbow,
+      }, { uPoints: points.tex });
+      const glow = this.target(Math.round(W / 4), Math.round(H / 4));
+      this.draw(this.programs.glow, glow, { uSrcSize: [W, H], uThreshold: (1 + p.threshold) / 2, uRadius: H * 0.025 }, { uSrc: a.tex });
+      this.draw(this.programs.starburst, out, {
+        uStrength: p.strength, uGlowAmount: p.glow, uDiffusion: p.diffusion,
+      }, { uSrc: a.tex, uRays: rays.tex, uGlow: glow.tex });
+    } else if (look === 'PRISM') {
+      const p = { ...Presets.PRISM, ...overrides };
+      this.draw(this.programs.prism, out, {
+        uSrcSize: [W, H], uShape: p.shape, uSpread: p.spread, uCopies: p.copies, uDispersion: p.dispersion,
+        uAngle: p.angle, uContrast: p.contrast,
+      }, { uSrc: a.tex });
+    } else if (look === 'KALEIDOSCOPE') {
+      const p = { ...Presets.KALEIDOSCOPE, ...overrides };
+      this.draw(this.programs.kaleidoscope, out, {
+        uSrcSize: [W, H], uTime: time, uSegments: p.segments, uZoom: p.zoom, uAngle: p.angle, uSpin: p.spin,
+        uTube: p.tube ? 1 : 0, uSaturation: p.saturation, uSeams: p.seams,
+      }, { uSrc: a.tex });
+    } else if (look === 'ANAGLYPH') {
+      const p = { ...Presets.ANAGLYPH, ...overrides };
+      this.draw(this.programs.anaglyph, out, {
+        uSrcSize: [W, H], uScale: H / 1200, uGlasses: p.glasses, uDepth: p.depth, uPop: p.pop,
+        uSaturation: p.saturation, uHalftone: p.halftone, uContrast: p.contrast,
+      }, { uSrc: a.tex });
+    } else if (look === 'COLOR_FLASH') {
+      const p = { ...Presets.COLOR_FLASH, ...overrides };
+      this.draw(this.programs.colorFlash, out, {
+        uSrcSize: [W, H], uScale: H / 1200, uFrame: frame, uGel: p.gel, uFlash: p.flash, uReach: p.reach,
+        uAmbient: p.ambient, uContrast: p.contrast, uGrain: p.grain, uGrainSize: p.grainSize, uVignette: p.vignette,
+      }, { uSrc: a.tex });
     } else if (Presets.FILM_STOCKS[look]) {
       const p = { ...Presets.FILM_STOCKS[look], ...overrides };
       const glow = this.target(Math.round(W / 4), Math.round(H / 4));
@@ -367,7 +458,7 @@ export class LookLab {
     }
 
     this.draw(this.programs.present, null, {
-      uSrcSize: [W, H], uOverlayEnabled: ['VHS', 'CCD', 'CCTV', 'MINIDV'].includes(look) ? 1 : 0, uOverlayMirror: 0,
+      uSrcSize: [W, H], uOverlayEnabled: ['VHS', 'CCD', 'CCTV', 'MINIDV', 'HEAT'].includes(look) ? 1 : 0, uOverlayMirror: 0,
       uVignette: vignetteAmount, uScanlines: scanlines, uPeaking: 0, uPeakColor: [1, 0.2, 0.6],
       uBlueScreen: 0, uFade: 0, uFadeColor: [0, 0, 0],
     }, { uSrc: out.tex, uOverlay: overlay, uPeakSrc: a.tex });

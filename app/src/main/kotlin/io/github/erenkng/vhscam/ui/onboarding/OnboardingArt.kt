@@ -352,7 +352,8 @@ private fun DrawScope.drawReel(center: Offset, pack: Float, angle: Float) {
 private val FlowLooks = listOf(
     Look.VHS, Look.SUPER8, Look.MINIDV, Look.NIGHTSHOT,
     Look.FILM, Look.AEROCHROME, Look.SLIDE, Look.POLAROID,
-    Look.CCD, Look.GAMEBOY, Look.THERMAL,
+    Look.CCD, Look.GAMEBOY, Look.THERMAL, Look.HEAT,
+    Look.FISHEYE, Look.STARBURST,
 )
 
 /**

@@ -89,6 +89,97 @@ enum class LookSetting(val kind: Kind, val default: Float = 0.5f, val options: I
     CCTV_RATE(Kind.CHOICE, default = 0f, options = 3),
     WIDE_ANGLE(Kind.SLIDER),
     HUM(Kind.SLIDER),
+
+    /** The thermal camera's colours: iron, rainbow, white hot or black hot. */
+    HEAT_PALETTE(Kind.CHOICE, default = 0f, options = 4),
+
+    /** How much warmer than their surroundings people show up. */
+    BODY_HEAT(Kind.SLIDER),
+
+    /** Thermal camera frame rate: 9 (as sold abroad) or 30 a second. */
+    HEAT_RATE(Kind.CHOICE, default = 0f, options = 2),
+
+    /** The thermal camera's crosshair and colour scale. */
+    HUD(Kind.SWITCH, default = 1f),
+    RGB_SPLIT(Kind.SLIDER),
+    TEARING(Kind.SLIDER),
+    BLOCKS(Kind.SLIDER),
+
+    /** Fewer colours, as if bits were lost. */
+    BIT_CRUSH(Kind.SLIDER),
+
+    /** How often a glitch breaks the picture anew, while filming. */
+    GLITCH_RATE(Kind.SLIDER),
+
+    // Film, on top of the above.
+    /** The toy camera's film: colour, cross-processed or black and white. */
+    TOY_FILM(Kind.CHOICE, default = 0f, options = 3),
+
+    /** The black edge of the negative around the picture. */
+    FILM_BORDER(Kind.SWITCH, default = 1f),
+
+    /** Wet plate: tintype (tin), ambrotype (glass) or daguerreotype (silvered copper). */
+    PLATE(Kind.CHOICE, default = 0f, options = 3),
+
+    /** The uneven, hand-poured edges of a wet plate. */
+    PLATE_EDGE(Kind.SLIDER),
+
+    // Lenses and effects.
+    /** Circular fisheye picture on black, or one that fills the frame. */
+    FISHEYE_FRAME(Kind.CHOICE, default = 0f, options = 2),
+
+    /** Rays of a star filter: 4, 6 or 8. */
+    STAR_POINTS(Kind.CHOICE, default = 1f, options = 3),
+    RAY_LENGTH(Kind.SLIDER),
+
+    /** How bright a light has to be to make a star. */
+    SPARKLE(Kind.SLIDER),
+
+    /** Turns the filter: the angle of a star's rays, a prism's copies or a kaleidoscope's mirrors. */
+    ANGLE(Kind.SLIDER),
+
+    /** Rays split into rainbow colours, like a diffraction filter. */
+    RAINBOW(Kind.SWITCH, default = 0f),
+
+    /** Prism filter: three in a row, a ring of five or a mirrored half. */
+    PRISM_SHAPE(Kind.CHOICE, default = 0f, options = 3),
+
+    /** How far the prism's copies are from the middle. */
+    SPREAD(Kind.SLIDER),
+
+    /** How bright the prism's copies are. */
+    COPIES(Kind.SLIDER),
+
+    /** Rainbow edges, from light split by the glass. */
+    DISPERSION(Kind.SLIDER),
+
+    /** Mirrors of a kaleidoscope: 4, 6, 8 or 12. */
+    MIRRORS(Kind.CHOICE, default = 1f, options = 4),
+    ZOOM(Kind.SLIDER),
+
+    /** The round end of the kaleidoscope's tube around the picture. */
+    TUBE(Kind.SWITCH, default = 1f),
+
+    /** The kaleidoscope turns slowly while filming. */
+    SPIN(Kind.SWITCH, default = 0f),
+
+    /** 3D glasses: red and cyan, red and blue, or green and magenta. */
+    GLASSES(Kind.CHOICE, default = 0f, options = 3),
+
+    /** How far apart the two eyes' pictures are. */
+    DEPTH(Kind.SLIDER),
+
+    /** How much nearer things come out of the picture than far ones. */
+    POP_OUT(Kind.SLIDER),
+
+    /** Printed in halftone dots, like a 1950s 3D comic. */
+    HALFTONE(Kind.SWITCH, default = 0f),
+
+    /** The flash's coloured gel: red, pink, blue, green or yellow. */
+    GEL(Kind.CHOICE, default = 0f, options = 5),
+
+    /** How wide the flash lights the scene. */
+    FLASH_REACH(Kind.SLIDER),
     ;
 
     enum class Kind { SLIDER, SWITCH, CHOICE }
@@ -178,6 +269,37 @@ object LookTunings {
         Look.CCTV to listOf(
             LookSetting.CCTV_RATE, LookSetting.WIDE_ANGLE, LookSetting.HUM, LookSetting.NOISE, LookSetting.SCANLINES,
         ),
+        Look.TOY to listOf(
+            LookSetting.TOY_FILM, LookSetting.LIGHT_LEAK, LookSetting.VIGNETTE, LookSetting.PLASTIC_LENS,
+            LookSetting.FILM_BORDER,
+        ),
+        Look.TINTYPE to listOf(
+            LookSetting.PLATE, LookSetting.EXPOSURE, LookSetting.PLATE_EDGE, LookSetting.CORNER_BLUR, LookSetting.DUST,
+        ),
+        Look.HEAT to listOf(
+            LookSetting.HEAT_PALETTE, LookSetting.BODY_HEAT, LookSetting.CONTRAST, LookSetting.EDGE, LookSetting.HEAT_RATE,
+            LookSetting.HUD,
+        ),
+        Look.GLITCH to listOf(
+            LookSetting.RGB_SPLIT, LookSetting.TEARING, LookSetting.BLOCKS, LookSetting.BIT_CRUSH, LookSetting.GLITCH_RATE,
+        ),
+        Look.FISHEYE to listOf(LookSetting.FISHEYE_FRAME, LookSetting.FISHEYE, LookSetting.FRINGING, LookSetting.VIGNETTE),
+        Look.STARBURST to listOf(
+            LookSetting.STAR_POINTS, LookSetting.RAY_LENGTH, LookSetting.SPARKLE, LookSetting.ANGLE, LookSetting.RAINBOW,
+            LookSetting.GLOW,
+        ),
+        Look.PRISM to listOf(
+            LookSetting.PRISM_SHAPE, LookSetting.SPREAD, LookSetting.COPIES, LookSetting.DISPERSION, LookSetting.ANGLE,
+        ),
+        Look.KALEIDOSCOPE to listOf(
+            LookSetting.MIRRORS, LookSetting.ZOOM, LookSetting.ANGLE, LookSetting.TUBE, LookSetting.SPIN,
+        ),
+        Look.ANAGLYPH to listOf(
+            LookSetting.GLASSES, LookSetting.DEPTH, LookSetting.POP_OUT, LookSetting.SATURATION, LookSetting.HALFTONE,
+        ),
+        Look.COLOR_FLASH to listOf(
+            LookSetting.GEL, LookSetting.FLASH, LookSetting.FLASH_REACH, LookSetting.CONTRAST, LookSetting.GRAIN,
+        ),
     )
 
     /** [look]'s own settings, in the order they are shown. */
@@ -188,12 +310,23 @@ object LookTunings {
         LookSetting.SUPER8_SPEED -> SUPER8_RATES
         LookSetting.WEBCAM_RATE -> WEBCAM_RATES
         LookSetting.CCTV_RATE -> CCTV_RATES
+        LookSetting.HEAT_RATE -> HEAT_RATES
+        else -> emptyList()
+    }
+
+    /** What each choice of a counting setting stands for: a star's rays, a kaleidoscope's mirrors. */
+    fun counts(setting: LookSetting): List<Int> = when (setting) {
+        LookSetting.STAR_POINTS -> STAR_POINTS
+        LookSetting.MIRRORS -> MIRRORS
         else -> emptyList()
     }
 
     val SUPER8_RATES = listOf(18, 24)
     val WEBCAM_RATES = listOf(15, 30)
     val CCTV_RATES = listOf(5, 10, 30)
+    val HEAT_RATES = listOf(9, 30)
+    val STAR_POINTS = listOf(4, 6, 8)
+    val MIRRORS = listOf(4, 6, 8, 12)
 
     /** Camera frames each picture is held for, at a 30 fps camera, to make [rate] a second. */
     fun holdFrames(rate: Int): Int = (CAMERA_RATE / rate.coerceIn(1, CAMERA_RATE)).coerceAtLeast(1)

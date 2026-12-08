@@ -144,11 +144,17 @@ class PresetsTest {
         assertEquals(
             listOf(
                 Look.VHS, Look.SUPER8, Look.MINIDV, Look.NIGHTSHOT, Look.CRT,
-                Look.GAMEBOY, Look.WEBCAM, Look.FLIP, Look.CCTV,
+                Look.GAMEBOY, Look.WEBCAM, Look.FLIP, Look.CCTV, Look.HEAT, Look.GLITCH,
+                Look.FISHEYE, Look.STARBURST, Look.PRISM, Look.KALEIDOSCOPE, Look.ANAGLYPH,
             ),
             Look.videoLooks,
         )
-        assertTrue(Look.entries.filter { it.workLines == null }.none { it.video })
+        // Cameras of their own film at their own resolution; glitch and the lens filters film
+        // at the preview's.
+        assertTrue(
+            Look.entries.filter { it.workLines == null && it.video }
+                .all { it == Look.GLITCH || it.category == LookCategory.LENS },
+        )
         assertTrue(Look.CCTV.holdFrames > Look.WEBCAM.holdFrames)
     }
 

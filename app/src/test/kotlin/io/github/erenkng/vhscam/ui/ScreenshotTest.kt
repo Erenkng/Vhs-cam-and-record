@@ -3,6 +3,10 @@ package io.github.erenkng.vhscam.ui
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,9 +19,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.erenkng.vhscam.R
@@ -33,6 +39,11 @@ import io.github.erenkng.vhscam.core.look.Look
 import io.github.erenkng.vhscam.core.look.LookCategory
 import io.github.erenkng.vhscam.core.look.LookSetting
 import io.github.erenkng.vhscam.core.look.ShotKind
+import io.github.erenkng.vhscam.core.osd.ClockStyle
+import io.github.erenkng.vhscam.core.osd.DateOrder
+import io.github.erenkng.vhscam.core.osd.DateStamp
+import io.github.erenkng.vhscam.core.osd.StampColor
+import io.github.erenkng.vhscam.gl.OsdPainter
 import io.github.erenkng.vhscam.media.CapturedMedia
 import io.github.erenkng.vhscam.media.LabRoll
 import io.github.erenkng.vhscam.media.ReelState
@@ -240,6 +251,39 @@ class ScreenshotTest {
         }
     }
 
+    /** The whole sheet, so the on-screen display section with the user's own words shows too. */
+    @Test
+    @Config(qualifiers = "w411dp-h2600dp-xxhdpi")
+    fun effectsSheetStamp() = capture("26_effects_sheet_stamp") {
+        VhsCamTheme(darkTheme = true, dynamicColor = false) {
+            Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                EffectsSheetContent(
+                    state = CameraUiState(
+                        settings = settings.copy(mode = CaptureMode.VIDEO, stampText = "YAZ TATİLİ '98", stampColor = StampColor.YELLOW),
+                        settingsLoaded = true,
+                        capabilities = CameraCapabilities(hasFlash = true, minFocusDiopters = 10f),
+                    ),
+                    actions = CameraActions(),
+                )
+            }
+        }
+    }
+
+    /** Each look's date stamp with the user's own words, as the OSD painter draws them. */
+    @Test
+    @Config(qualifiers = "w411dp-h1500dp-xxhdpi")
+    fun stamps() = capture("27_stamps") {
+        val frames = remember { stampFrames() }
+        Column(
+            modifier = Modifier.background(Color.Black).padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            frames.forEach { frame ->
+                Image(frame.asImageBitmap(), contentDescription = null, modifier = Modifier.fillMaxWidth())
+            }
+        }
+    }
+
     @Test
     fun lookSettingsSuper8() = capture("22_look_settings_super8") {
         LookSettingsSheet(
@@ -258,6 +302,26 @@ class ScreenshotTest {
     @Test
     fun lookSettingsSilver() = capture("24_look_settings_silver") {
         LookSettingsSheet(Look.SILVER, LookFactory.withTuning(settings, Look.SILVER, LookSetting.BW_FILTER, 2f))
+    }
+
+    @Test
+    fun lookSettingsHeat() = capture("29_look_settings_heat") {
+        LookSettingsSheet(Look.HEAT, LookFactory.withTuning(settings, Look.HEAT, LookSetting.HEAT_PALETTE, 1f))
+    }
+
+    @Test
+    fun lookSettingsColorFlash() = capture("30_look_settings_color_flash") {
+        LookSettingsSheet(Look.COLOR_FLASH, LookFactory.withTuning(settings, Look.COLOR_FLASH, LookSetting.GEL, 2f))
+    }
+
+    @Test
+    fun lookSettingsAnaglyph() = capture("31_look_settings_3d") {
+        LookSettingsSheet(
+            Look.ANAGLYPH,
+            settings
+                .let { LookFactory.withTuning(it, Look.ANAGLYPH, LookSetting.GLASSES, 2f) }
+                .let { LookFactory.withTuning(it, Look.ANAGLYPH, LookSetting.HALFTONE, 1f) },
+        )
     }
 
     @Composable
@@ -291,6 +355,19 @@ class ScreenshotTest {
                             icon = R.drawable.ic_join,
                         ) {},
                     ),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun lookBrowserLenses() = capture("28_look_browser_lenses") {
+        VhsCamTheme(darkTheme = true, dynamicColor = false) {
+            Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                LookBrowserContent(
+                    options = Look.entries.filter { it.category == LookCategory.LENS },
+                    selected = Look.STARBURST,
+                    onSelect = {},
                 )
             }
         }
@@ -456,6 +533,35 @@ class ScreenshotTest {
                 originalsBytes = 18_400_000L,
             )
         }
+    }
+}
+
+/** The fake scene with a date stamp and the words "YAZ TATİLİ '98", the way each kind of camera prints them. */
+private fun stampFrames(): List<Bitmap> {
+    val painter = OsdPainter(ApplicationProvider.getApplicationContext())
+    val title = "YAZ TATİLİ '98"
+    val time = java.time.LocalDateTime.of(1998, 7, 14, 15, 42, 7)
+    val order = DateOrder.DAY_MONTH_YEAR
+    val draws: List<(android.graphics.Canvas, Int, Int) -> Unit> = listOf(
+        { c, w, h -> painter.camcorderStamp(c, w, h, title, DateStamp.vhsTime(time, ClockStyle.H12), DateStamp.vhsDate(time, order)) },
+        { c, w, h -> painter.filmStamp(c, w, h, title, DateStamp.filmDate(time, order)) },
+        { c, w, h -> painter.digitalStamp(c, w, h, title, DateStamp.ccdDate(time, order)) },
+        { c, w, h -> painter.cctvOverlay(c, w, h, title, DateStamp.cctvStamp(time, order), StampColor.YELLOW.argb) },
+        { c, w, h -> painter.dvOverlay(c, w, h, DateStamp.timecode(65_400L), title, DateStamp.vhsTime(time, ClockStyle.H24), DateStamp.vhsDate(time, order)) },
+    )
+    return draws.map { draw ->
+        val bitmap = Bitmap.createBitmap(720, 405, Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bitmap)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        paint.shader = android.graphics.LinearGradient(
+            0f, 0f, 0f, 405f,
+            intArrayOf(0xFF3A6EA5.toInt(), 0xFFF2B880.toInt(), 0xFF2F4F3A.toInt()),
+            null,
+            android.graphics.Shader.TileMode.CLAMP,
+        )
+        canvas.drawRect(0f, 0f, 720f, 405f, paint)
+        draw(canvas, 720, 405)
+        bitmap
     }
 }
 

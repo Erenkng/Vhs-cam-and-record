@@ -18,6 +18,9 @@ import kotlin.math.roundToInt
  *   single pass
  * - film / instant film / film stocks / CRT / Mavica: glow (quarter size) -> look pass
  * - NightShot: trail -> glow -> look pass
+ * - toy camera, tintype, heat camera, glitch, fisheye, prism, kaleidoscope, 3D, gel flash:
+ *   single pass
+ * - star filter: lights (quarter size) -> rays (half size), glow -> look pass
  * - present: working frame -> output surface (+ crisp OSD, vignette, scanlines, peaking,
  *   blue screen, fader)
  *
@@ -46,11 +49,25 @@ class LookRenderer(shaders: ShaderLibrary, oesInput: Boolean) {
     private val flipPhone = shaders.program("flipphone.frag")
     private val thermal = shaders.program("thermal.frag")
     private val mavica = shaders.program("mavica.frag")
+    private val toy = shaders.program("toy.frag")
+    private val tintype = shaders.program("tintype.frag")
+    private val heat = shaders.program("heat.frag")
+    private val glitch = shaders.program("glitch.frag")
+    private val fisheye = shaders.program("fisheye.frag")
+    private val starPoints = shaders.program("star_points.frag")
+    private val starRays = shaders.program("star_rays.frag")
+    private val starburst = shaders.program("starburst.frag")
+    private val prism = shaders.program("prism.frag")
+    private val kaleidoscope = shaders.program("kaleidoscope.frag")
+    private val anaglyph = shaders.program("anaglyph.frag")
+    private val colorFlash = shaders.program("colorflash.frag")
     private val present = shaders.program("present.frag")
 
     private val working = TargetSlot()
     private val chroma = TargetSlot()
     private val glowTarget = TargetSlot()
+    private val starTarget = TargetSlot()
+    private val rayTarget = TargetSlot()
     private val result = TargetSlot()
     private val trailTargets = arrayOf(TargetSlot(), TargetSlot())
     private var trailIndex = 0
@@ -503,6 +520,201 @@ class LookRenderer(shaders: ShaderLibrary, oesInput: Boolean) {
                 polaroid.setTexture("uGlow", 1, GLES30.GL_TEXTURE_2D, g.texture)
                 draw()
             }
+            is LookSpec.Toy -> {
+                val p = spec.params
+                out.bind()
+                toy.use()
+                toy.setMatrix("uUvTransform", identity)
+                toy.set("uSrcSize", w.toFloat(), h.toFloat())
+                toy.set("uScale", minOf(w, h) / 1600f)
+                toy.setUnsigned("uFrame", frame)
+                toy.set("uSeed", spec.seed)
+                toy.set("uSaturation", p.saturation)
+                toy.set("uContrast", p.contrast)
+                toy.set("uShadowTint", p.shadowTint[0], p.shadowTint[1], p.shadowTint[2])
+                toy.set("uHighlightTint", p.highlightTint[0], p.highlightTint[1], p.highlightTint[2])
+                toy.set("uCross", p.cross)
+                toy.set("uLeak", p.leak)
+                toy.set("uVignette", p.vignette)
+                toy.set("uSoftness", p.softness)
+                toy.set("uBorder", p.border)
+                toy.set("uGrain", p.grain)
+                toy.set("uGrainSize", p.grainSize)
+                toy.setTexture("uSrc", 0, GLES30.GL_TEXTURE_2D, a.texture)
+                draw()
+            }
+            is LookSpec.Tintype -> {
+                val p = spec.params
+                out.bind()
+                tintype.use()
+                tintype.setMatrix("uUvTransform", identity)
+                tintype.set("uSrcSize", w.toFloat(), h.toFloat())
+                tintype.set("uScale", minOf(w, h) / 1600f)
+                tintype.set("uSeed", spec.seed)
+                tintype.set("uExposure", p.exposure)
+                tintype.set("uContrast", p.contrast)
+                tintype.set("uShadow", p.shadow[0], p.shadow[1], p.shadow[2])
+                tintype.set("uMid", p.mid[0], p.mid[1], p.mid[2])
+                tintype.set("uHighlight", p.highlight[0], p.highlight[1], p.highlight[2])
+                tintype.set("uEdge", p.edge)
+                tintype.set("uSwirl", p.swirl)
+                tintype.set("uDust", p.dust)
+                tintype.set("uTarnish", p.tarnish)
+                tintype.setTexture("uSrc", 0, GLES30.GL_TEXTURE_2D, a.texture)
+                draw()
+            }
+            is LookSpec.Heat -> {
+                val p = spec.params
+                out.bind()
+                heat.use()
+                heat.setMatrix("uUvTransform", identity)
+                heat.set("uSrcSize", w.toFloat(), h.toFloat())
+                heat.setUnsigned("uFrame", frame)
+                for (i in 0 until HEAT_STOPS) {
+                    heat.set("uPalette[$i]", p.palette[i * 3], p.palette[i * 3 + 1], p.palette[i * 3 + 2])
+                }
+                heat.set("uBodyHeat", p.bodyHeat)
+                heat.set("uContrast", p.contrast)
+                heat.set("uEdge", p.edges)
+                heat.set("uNoise", p.noise)
+                heat.setTexture("uSrc", 0, GLES30.GL_TEXTURE_2D, a.texture)
+                draw()
+            }
+            is LookSpec.Glitch -> {
+                val p = spec.params
+                out.bind()
+                glitch.use()
+                glitch.setMatrix("uUvTransform", identity)
+                glitch.set("uSrcSize", w.toFloat(), h.toFloat())
+                glitch.set("uScale", minOf(w, h) / 720f)
+                glitch.setUnsigned("uFrame", frame)
+                glitch.set("uTime", time)
+                glitch.set("uSplit", p.split)
+                glitch.set("uTearing", p.tearing)
+                glitch.set("uBlocks", p.blocks)
+                glitch.set("uCrush", p.crush)
+                glitch.set("uRate", p.rate)
+                glitch.set("uNoise", p.noise)
+                glitch.setTexture("uSrc", 0, GLES30.GL_TEXTURE_2D, a.texture)
+                draw()
+            }
+            is LookSpec.Fisheye -> {
+                val p = spec.params
+                out.bind()
+                fisheye.use()
+                fisheye.setMatrix("uUvTransform", identity)
+                fisheye.set("uSrcSize", w.toFloat(), h.toFloat())
+                fisheye.set("uCircle", if (p.circle) 1f else 0f)
+                fisheye.set("uBulge", p.bulge)
+                fisheye.set("uFringe", p.fringe)
+                fisheye.set("uSoftness", p.softness)
+                fisheye.set("uVignette", p.vignette)
+                fisheye.setTexture("uSrc", 0, GLES30.GL_TEXTURE_2D, a.texture)
+                draw()
+            }
+            is LookSpec.Starburst -> {
+                val p = spec.params
+                val points = starTarget.get((w / 4f).roundToInt(), (h / 4f).roundToInt())
+                points.bind()
+                starPoints.use()
+                starPoints.setMatrix("uUvTransform", identity)
+                starPoints.set("uSrcSize", w.toFloat(), h.toFloat())
+                starPoints.set("uThreshold", p.threshold)
+                starPoints.setTexture("uSrc", 0, GLES30.GL_TEXTURE_2D, a.texture)
+                draw()
+
+                val rays = rayTarget.get((w / 2f).roundToInt(), (h / 2f).roundToInt())
+                rays.bind()
+                starRays.use()
+                starRays.setMatrix("uUvTransform", identity)
+                starRays.set("uSrcSize", w.toFloat(), h.toFloat())
+                starRays.setUnsigned("uFrame", frame)
+                starRays.set("uLines", p.points / 2f)
+                starRays.set("uLength", p.length)
+                starRays.set("uAngle", p.angle)
+                starRays.set("uRainbow", p.rainbow)
+                starRays.setTexture("uPoints", 0, GLES30.GL_TEXTURE_2D, points.texture)
+                draw()
+
+                val g = renderGlow(a, w, h, threshold = (1f + p.threshold) / 2f, radius = minOf(w, h) * 0.025f)
+                out.bind()
+                starburst.use()
+                starburst.setMatrix("uUvTransform", identity)
+                starburst.set("uStrength", p.strength)
+                starburst.set("uGlowAmount", p.glow)
+                starburst.set("uDiffusion", p.diffusion)
+                starburst.setTexture("uSrc", 0, GLES30.GL_TEXTURE_2D, a.texture)
+                starburst.setTexture("uRays", 1, GLES30.GL_TEXTURE_2D, rays.texture)
+                starburst.setTexture("uGlow", 2, GLES30.GL_TEXTURE_2D, g.texture)
+                draw()
+            }
+            is LookSpec.Prism -> {
+                val p = spec.params
+                out.bind()
+                prism.use()
+                prism.setMatrix("uUvTransform", identity)
+                prism.set("uSrcSize", w.toFloat(), h.toFloat())
+                prism.set("uShape", p.shape.toFloat())
+                prism.set("uSpread", p.spread)
+                prism.set("uCopies", p.copies)
+                prism.set("uDispersion", p.dispersion)
+                prism.set("uAngle", p.angle)
+                prism.set("uContrast", p.contrast)
+                prism.setTexture("uSrc", 0, GLES30.GL_TEXTURE_2D, a.texture)
+                draw()
+            }
+            is LookSpec.Kaleidoscope -> {
+                val p = spec.params
+                out.bind()
+                kaleidoscope.use()
+                kaleidoscope.setMatrix("uUvTransform", identity)
+                kaleidoscope.set("uSrcSize", w.toFloat(), h.toFloat())
+                kaleidoscope.set("uTime", time)
+                kaleidoscope.set("uSegments", p.segments.toFloat())
+                kaleidoscope.set("uZoom", p.zoom)
+                kaleidoscope.set("uAngle", p.angle)
+                kaleidoscope.set("uSpin", p.spin)
+                kaleidoscope.set("uTube", if (p.tube) 1f else 0f)
+                kaleidoscope.set("uSaturation", p.saturation)
+                kaleidoscope.set("uSeams", p.seams)
+                kaleidoscope.setTexture("uSrc", 0, GLES30.GL_TEXTURE_2D, a.texture)
+                draw()
+            }
+            is LookSpec.Anaglyph -> {
+                val p = spec.params
+                out.bind()
+                anaglyph.use()
+                anaglyph.setMatrix("uUvTransform", identity)
+                anaglyph.set("uSrcSize", w.toFloat(), h.toFloat())
+                anaglyph.set("uScale", minOf(w, h) / 1200f)
+                anaglyph.set("uGlasses", p.glasses.toFloat())
+                anaglyph.set("uDepth", p.depth)
+                anaglyph.set("uPop", p.pop)
+                anaglyph.set("uSaturation", p.saturation)
+                anaglyph.set("uHalftone", p.halftone)
+                anaglyph.set("uContrast", p.contrast)
+                anaglyph.setTexture("uSrc", 0, GLES30.GL_TEXTURE_2D, a.texture)
+                draw()
+            }
+            is LookSpec.ColorFlash -> {
+                val p = spec.params
+                out.bind()
+                colorFlash.use()
+                colorFlash.setMatrix("uUvTransform", identity)
+                colorFlash.set("uSrcSize", w.toFloat(), h.toFloat())
+                colorFlash.set("uScale", minOf(w, h) / 1200f)
+                colorFlash.setUnsigned("uFrame", frame)
+                colorFlash.set("uGel", p.gel[0], p.gel[1], p.gel[2])
+                colorFlash.set("uFlash", p.flash)
+                colorFlash.set("uReach", p.reach)
+                colorFlash.set("uAmbient", p.ambient)
+                colorFlash.set("uContrast", p.contrast)
+                colorFlash.set("uGrain", p.grain)
+                colorFlash.set("uGrainSize", p.grainSize)
+                colorFlash.set("uVignette", p.vignette)
+                colorFlash.setTexture("uSrc", 0, GLES30.GL_TEXTURE_2D, a.texture)
+                draw()
+            }
         }
     }
 
@@ -572,9 +784,10 @@ class LookRenderer(shaders: ShaderLibrary, oesInput: Boolean) {
     fun release() {
         listOf(
             input, vhsChroma, vhsTape, ccd, glow, film, polaroid, gameBoy, webcam, cctv, trail, super8, disposable, filmStock,
-            miniDv, nightShot, crt, flipPhone, thermal, mavica, present,
+            miniDv, nightShot, crt, flipPhone, thermal, mavica, toy, tintype, heat, glitch, fisheye, starPoints, starRays,
+            starburst, prism, kaleidoscope, anaglyph, colorFlash, present,
         ).forEach { it.release() }
-        (listOf(working, chroma, glowTarget, result) + trailTargets).forEach { it.release() }
+        (listOf(working, chroma, glowTarget, starTarget, rayTarget, result) + trailTargets).forEach { it.release() }
         GLES30.glDeleteBuffers(1, intArrayOf(vertexBuffer), 0)
         GLES30.glDeleteVertexArrays(1, intArrayOf(vertexArray), 0)
         GLES30.glDeleteTextures(1, intArrayOf(blankTexture), 0)
@@ -586,6 +799,9 @@ class LookRenderer(shaders: ShaderLibrary, oesInput: Boolean) {
 
         /** How much night mode's trail keeps of the previous frame, at full ghost. */
         const val NIGHT_TRAIL = 1.4f
+
+        /** Colour stops of a heat camera's palette (heat.frag's uPalette). */
+        const val HEAT_STOPS = 5
 
         fun CamcorderEffect.shaderIndex(): Float = when (this) {
             CamcorderEffect.NIGHT_VISION -> 1f
