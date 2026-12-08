@@ -39,7 +39,7 @@ import androidx.graphics.shapes.Morph
 import io.github.erenkng.vhscam.ui.theme.CameraColors
 
 /**
- * The big capture button. Photo: a white disc that squishes into a cookie shape when pressed.
+ * The big capture button. Photo: a white disc inside a white ring that shrinks a little when pressed.
  * Video: a red disc that morphs into a rounded "stop" square while recording, inside a slowly
  * turning reel.
  */
@@ -67,7 +67,7 @@ fun ShutterButton(
         }
     }
     val haptics = LocalHapticFeedback.current
-    val pressMorph = remember { Morph(MaterialShapes.Circle, MaterialShapes.Cookie9Sided) }
+    val pressMorph = remember { Morph(MaterialShapes.Circle, MaterialShapes.Circle) }
     val stopMorph = remember { Morph(MaterialShapes.Circle, MaterialShapes.Square) }
     val reelMorph = remember { Morph(MaterialShapes.Cookie12Sided, MaterialShapes.Cookie12Sided) }
     val path = remember { Path() }
@@ -103,7 +103,7 @@ fun ShutterButton(
                 radius = d / 2f - ringWidth / 2f - (if (record > 0.01f) 6.dp.toPx() * record else 0f),
                 style = Stroke(ringWidth),
             )
-            val innerSize = d * (0.74f - 0.34f * record) * (1f - 0.1f * press)
+            val innerSize = d * (0.74f - 0.34f * record) * (1f - 0.14f * press)
             val shape = if (video) stopMorph.toPath(record, path) else pressMorph.toPath(press, path)
             drawPolygonPath(shape, innerSize, inset = (d - innerSize) / 2f, color = inner, matrix = matrix)
         }

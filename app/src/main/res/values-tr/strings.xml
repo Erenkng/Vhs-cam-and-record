@@ -249,6 +249,15 @@
         <item quantity="one">%d stil</item>
         <item quantity="other">%d stil</item>
     </plurals>
+    <string name="update_check">Güncellemeleri denetle</string>
+    <string name="update_help">Uygulamanın sürüm sayfasında yeni bir sürüm arar</string>
+    <string name="update_checking">Denetleniyor…</string>
+    <string name="update_none">En son sürümü kullanıyorsunuz</string>
+    <string name="update_available">%1$s sürümü hazır. İndirip kurmak için dokunun; ayarlarınız ve çekimleriniz kalır.</string>
+    <string name="update_install">Şimdi güncelle</string>
+    <string name="update_downloading">%1$s sürümü indiriliyor…</string>
+    <string name="update_failed">Denetlenemedi. İnternete bağlı mısınız? Yeniden denemek için dokunun.</string>
+    <string name="mode_more">Diğer</string>
     <string name="looks_open">Tüm stilleri göster</string>
     <string name="look_records_video">Video çeker</string>
     <string name="category_home_video">Ev videosu</string>

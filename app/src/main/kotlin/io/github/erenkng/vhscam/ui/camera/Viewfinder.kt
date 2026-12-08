@@ -464,7 +464,7 @@ fun ZoomPresets(presets: List<Float>, ratio: Float, rotation: Float, onZoom: (Fl
                 // Same size touch target for every button; only the disc inside grows.
                 val disc by animateDpAsState(if (selected) ZoomButtonSize else 34.dp, motion.fastSpatialSpec(), label = "disc")
                 val fill by animateColorAsState(
-                    if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    if (selected) Color.White.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.1f),
                     motion.defaultEffectsSpec(),
                     label = "fill",
                 )
@@ -487,7 +487,7 @@ fun ZoomPresets(presets: List<Float>, ratio: Float, rotation: Float, onZoom: (Fl
                     Text(
                         text = if (selected) description else label,
                         style = if (selected) MaterialTheme.typography.labelLargeEmphasized else MaterialTheme.typography.labelMedium,
-                        color = if (selected) MaterialTheme.colorScheme.onPrimary else Color.White,
+                        color = Color.White,
                         modifier = Modifier.rotate(rotation),
                     )
                 }
