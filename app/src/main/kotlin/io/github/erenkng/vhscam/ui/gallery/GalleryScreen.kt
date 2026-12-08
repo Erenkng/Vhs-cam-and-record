@@ -1,5 +1,14 @@
 package io.github.erenkng.vhscam.ui.gallery
 
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.ui.graphics.Brush
+import io.github.erenkng.vhscam.ui.components.sharedMedia
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -196,6 +205,7 @@ fun GalleryContent(
                     }
                 },
                 colors = barColors,
+                titleHorizontalAlignment = Alignment.CenterHorizontally,
                 scrollBehavior = scrollBehavior,
             )
         },
@@ -210,14 +220,13 @@ fun GalleryContent(
             }
             else -> LazyVerticalGrid(
                 columns = GridCells.Fixed(columns.coerceIn(AppSettings.GALLERY_COLUMNS)),
+                // Edge to edge with hairline gaps, like the phone's own gallery.
                 contentPadding = PaddingValues(
-                    start = 12.dp,
-                    end = 12.dp,
-                    top = padding.calculateTopPadding() + 4.dp,
+                    top = padding.calculateTopPadding(),
                     bottom = padding.calculateBottomPadding() + 24.dp,
                 ),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
                 modifier = Modifier.pinchToChange(
                     value = { currentColumns },
                     range = AppSettings.GALLERY_COLUMNS,
@@ -228,13 +237,20 @@ fun GalleryContent(
                 ),
             ) {
                 if (rolls.hasFilm) {
-                    item(span = { GridItemSpan(maxLineSpan) }, key = "rolls") { RollsCard(rolls) }
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "rolls") {
+                        RollsCard(rolls, Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                    }
                 }
-                itemsIndexed(items, key = { _, item -> item.uri.toString() }) { index, item ->
+                // Shots grouped by the day they were taken, newest first.
+                val days = items.withIndex().groupBy { dayOf(it.value.dateTakenMillis) }
+                days.forEach { (day, shots) ->
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "day-$day", contentType = "day") {
+                        DayHeader(day, Modifier.animateItem())
+                    }
+                    items(shots, key = { it.value.uri.toString() }, contentType = { "shot" }) { (index, item) ->
                     Thumbnail(
                         item = item,
                         image = thumbnail,
-                        index = index,
                         selecting = selecting,
                         selected = item.uri.toString() in selection,
                         modifier = Modifier.animateItem(),
@@ -245,6 +261,7 @@ fun GalleryContent(
                             selection = if (key in selection) selection - key else selection + key
                         },
                     )
+                    }
                 }
             }
         }
@@ -317,7 +334,6 @@ private const val PINCH_STEP = 1.3f
 private fun Thumbnail(
     item: CapturedMedia,
     image: @Composable (CapturedMedia, Modifier) -> Unit,
-    index: Int,
     selecting: Boolean,
     selected: Boolean,
     modifier: Modifier = Modifier,
@@ -328,23 +344,13 @@ private fun Thumbnail(
     val colors = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val press by animateFloatAsState(if (pressed) 0.93f else 1f, motion.fastSpatialSpec(), label = "press")
+    val press by animateFloatAsState(if (pressed) 0.96f else 1f, motion.fastSpatialSpec(), label = "press")
     val inset by animateFloatAsState(if (selected) 0.86f else 1f, motion.fastSpatialSpec(), label = "inset")
-    val corner by animateDpAsState(if (pressed || selected) 28.dp else 16.dp, motion.fastSpatialSpec(), label = "corner")
-    val appear = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        if (index < STAGGERED) delay(index * STAGGER_MILLIS)
-        appear.animateTo(1f, motion.defaultSpatialSpec())
-    }
+    val corner by animateDpAsState(if (selected) 12.dp else 0.dp, motion.fastSpatialSpec(), label = "corner")
     Box(
         modifier
             .aspectRatio(1f)
-            .graphicsLayer {
-                val shown = appear.value
-                alpha = shown.coerceIn(0f, 1f)
-                translationY = (1f - shown) * 20.dp.toPx()
-            }
-            .background(if (selected) colors.secondaryContainer else Color.Transparent, RoundedCornerShape(16.dp))
+            .background(if (selected) colors.secondaryContainer else Color.Transparent)
             .semantics { if (selecting) this.selected = selected }
             .combinedClickable(
                 interactionSource = interaction,
@@ -359,32 +365,40 @@ private fun Thumbnail(
             Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    val scale = (0.88f + 0.12f * appear.value) * press * inset
+                    val scale = press * inset
                     scaleX = scale
                     scaleY = scale
                 }
-                .clip(RoundedCornerShape(corner))
+                // The spring overshoots; a corner can't go below square.
+                .clip(RoundedCornerShape(corner.coerceAtLeast(0.dp)))
                 .background(colors.surfaceContainerHigh)
                 .indication(interaction, ripple()),
         ) {
-            image(item, Modifier.fillMaxSize())
+            image(item, Modifier.fillMaxSize().sharedMedia(item.uri.toString()))
             if (item.isVideo) {
-                Surface(
-                    shape = CircleShape,
-                    color = Color.Black.copy(alpha = 0.55f),
-                    contentColor = Color.White,
-                    modifier = Modifier.align(Alignment.BottomStart).padding(6.dp),
+                // The length in the top corner, over a faint shade so it reads on any picture.
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(28.dp)
+                        .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent))),
+                )
+                Row(
+                    modifier = Modifier.align(Alignment.TopEnd).padding(horizontal = 6.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.padding(start = 4.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(painterResource(R.drawable.ic_play_arrow), contentDescription = null, modifier = Modifier.size(16.dp))
-                        Text(
-                            formatElapsed(item.durationMillis),
-                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                        )
-                    }
+                    Text(
+                        formatElapsed(item.durationMillis),
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    )
+                    Icon(
+                        painterResource(R.drawable.ic_play_arrow),
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(14.dp),
+                    )
                 }
             }
         }
@@ -479,6 +493,26 @@ private fun EmptyTapes(modifier: Modifier = Modifier) {
     }
 }
 
-/** How many thumbnails come in one after another when the grid opens, and how far apart. */
-private const val STAGGERED = 15
-private const val STAGGER_MILLIS = 22L
+/** The day a shot was taken, as days since 1970 in this time zone. */
+private fun dayOf(millis: Long): Long =
+    Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
+
+/** "Today", "Yesterday", or the date, over each day's shots. */
+@Composable
+private fun DayHeader(day: Long, modifier: Modifier = Modifier) {
+    val today = LocalDate.now().toEpochDay()
+    val text = when (day) {
+        today -> stringResource(R.string.gallery_today)
+        today - 1 -> stringResource(R.string.gallery_yesterday)
+        else -> {
+            val date = LocalDate.ofEpochDay(day)
+            val pattern = if (date.year == LocalDate.now().year) "EEE, d MMMM" else "d MMMM yyyy"
+            date.format(DateTimeFormatter.ofPattern(pattern, LocalConfiguration.current.locales[0]))
+        }
+    }
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleSmallEmphasized,
+        modifier = modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
+    )
+}

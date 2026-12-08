@@ -257,6 +257,9 @@
     <string name="update_install">Şimdi güncelle</string>
     <string name="update_downloading">%1$s sürümü indiriliyor…</string>
     <string name="update_failed">Denetlenemedi. İnternete bağlı mısınız? Yeniden denemek için dokunun.</string>
+    <string name="gallery_today">Bugün</string>
+    <string name="gallery_yesterday">Dün</string>
+    <string name="zoom_ruler">Kaydırarak yakınlaştır</string>
     <string name="mode_more">Diğer</string>
     <string name="looks_open">Tüm stilleri göster</string>
     <string name="look_records_video">Video çeker</string>

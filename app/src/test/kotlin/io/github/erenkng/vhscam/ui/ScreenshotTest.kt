@@ -1,5 +1,7 @@
 package io.github.erenkng.vhscam.ui
 
+import androidx.compose.ui.Alignment
+import io.github.erenkng.vhscam.ui.camera.ZoomRuler
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.foundation.Canvas
@@ -322,6 +324,23 @@ class ScreenshotTest {
                 .let { LookFactory.withTuning(it, Look.ANAGLYPH, LookSetting.GLASSES, 2f) }
                 .let { LookFactory.withTuning(it, Look.ANAGLYPH, LookSetting.HALFTONE, 1f) },
         )
+    }
+
+    @Test
+    fun zoomRuler() = capture("32_zoom_ruler") {
+        VhsCamTheme(darkTheme = true, dynamicColor = false) {
+            Box(Modifier.fillMaxSize().background(Color(0xFF203020)), contentAlignment = Alignment.Center) {
+                ZoomRuler(
+                    ratio = 2.4f,
+                    min = 0.6f,
+                    max = 20f,
+                    marks = listOf(0.6f, 1f, 2f, 5f),
+                    rotation = 0f,
+                    onZoom = {},
+                    onClose = {},
+                )
+            }
+        }
     }
 
     @Composable

@@ -1,5 +1,15 @@
 package io.github.erenkng.vhscam.ui
 
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.navigation.NavDestination.Companion.hasRoute
+import io.github.erenkng.vhscam.ui.components.LocalNavAnimatedVisibilityScope
+import io.github.erenkng.vhscam.ui.components.LocalSharedTransitionScope
 import android.Manifest
 import android.content.ContentUris
 import android.content.pm.PackageManager
@@ -7,8 +17,6 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
@@ -110,6 +118,7 @@ fun AppRoot() {
     }
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun AppNavigation(app: VhsCamApp) {
     val nav = rememberNavController()
@@ -125,15 +134,18 @@ private fun AppNavigation(app: VhsCamApp) {
             LaunchDestination.SETTINGS -> nav.navigate(SettingsRoute)
         }
     }
+    SharedTransitionLayout {
+    CompositionLocalProvider(LocalSharedTransitionScope provides this) {
     NavHost(
         navController = nav,
         startDestination = CameraRoute,
-        // Screens slide in over the one they open from, which eases back and dims; going back
-        // reverses it and follows the back gesture as it is dragged.
+        // Screens slide in over the one they open from, which eases back and dims. Going back,
+        // the screen shrinks a little and drifts aside as it fades, revealing the one under it,
+        // the way Android's back gesture does; it follows the gesture as it is dragged.
         enterTransition = { slideInHorizontally(navSpatial()) { it } },
-        exitTransition = { slideOutHorizontally(navSpatial()) { -it / 5 } + fadeOut(navEffects(), targetAlpha = DIMMED) },
-        popEnterTransition = { slideInHorizontally(navSpatial()) { -it / 5 } + fadeIn(navEffects(), initialAlpha = DIMMED) },
-        popExitTransition = { slideOutHorizontally(navSpatial()) { it } },
+        exitTransition = { coveredExit() },
+        popEnterTransition = { revealedEnter() },
+        popExitTransition = { backExit() },
     ) {
         // The camera's picture stays where it is underneath; it only dims.
         composable<CameraRoute>(
@@ -145,18 +157,37 @@ private fun AppNavigation(app: VhsCamApp) {
                 onOpenSettings = { nav.navigate(SettingsRoute) },
             )
         }
-        composable<GalleryRoute> {
+        // Under an open shot the grid stays where it is, so the shot can shrink back into it.
+        composable<GalleryRoute>(
+            exitTransition = {
+                if (targetState.destination.hasRoute<ViewerRoute>()) {
+                    ExitTransition.KeepUntilTransitionsFinished
+                } else {
+                    coveredExit()
+                }
+            },
+            popEnterTransition = {
+                if (initialState.destination.hasRoute<ViewerRoute>()) {
+                    EnterTransition.None
+                } else {
+                    revealedEnter()
+                }
+            },
+        ) {
             val gallery: GalleryViewModel = viewModel(factory = GalleryViewModel.factory(app.container))
-            GalleryScreen(
-                viewModel = gallery,
-                onBack = { nav.popBackStack() },
-                onOpen = { index -> nav.navigate(ViewerRoute(index)) },
-            )
+            CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
+                GalleryScreen(
+                    viewModel = gallery,
+                    onBack = { nav.popBackStack() },
+                    onOpen = { index -> nav.navigate(ViewerRoute(index)) },
+                )
+            }
         }
-        // A shot opens by growing out of the grid and closes by shrinking back into it.
+        // A shot opens by growing out of its square in the grid and closes by shrinking back
+        // into it; the black behind it fades.
         composable<ViewerRoute>(
-            enterTransition = { scaleIn(navSpatial(), initialScale = 0.85f) + fadeIn(navEffects()) },
-            popExitTransition = { scaleOut(navSpatial(), targetScale = 0.85f) + fadeOut(navEffects()) },
+            enterTransition = { fadeIn(navEffects()) },
+            popExitTransition = { fadeOut(navEffects()) },
         ) { entry ->
             val route = entry.toRoute<ViewerRoute>()
             val galleryEntry = remember(entry) { nav.getBackStackEntry<GalleryRoute>() }
@@ -164,12 +195,14 @@ private fun AppNavigation(app: VhsCamApp) {
                 viewModelStoreOwner = galleryEntry,
                 factory = GalleryViewModel.factory(app.container),
             )
-            ViewerScreen(
-                viewModel = gallery,
-                startIndex = route.index,
-                onBack = { nav.popBackStack() },
-                onRestyle = { item -> nav.navigate(RestyleRoute(ContentUris.parseId(item.uri))) },
-            )
+            CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
+                ViewerScreen(
+                    viewModel = gallery,
+                    startIndex = route.index,
+                    onBack = { nav.popBackStack() },
+                    onRestyle = { item -> nav.navigate(RestyleRoute(ContentUris.parseId(item.uri))) },
+                )
+            }
         }
         composable<RestyleRoute> { entry ->
             val route = entry.toRoute<RestyleRoute>()
@@ -183,7 +216,25 @@ private fun AppNavigation(app: VhsCamApp) {
             LicensesScreen(onBack = { nav.popBackStack() })
         }
     }
+    }
+    }
 }
+
+/** A screen being covered by a new one: it eases back a little and dims. */
+private fun coveredExit(): ExitTransition =
+    slideOutHorizontally(navSpatial()) { -it / 5 } + fadeOut(navEffects(), targetAlpha = DIMMED)
+
+/** The screen under one going back: it comes forward out of the dimness. */
+private fun revealedEnter(): EnterTransition =
+    slideInHorizontally(navSpatial()) { -it / 10 } +
+        scaleIn(navSpatial(), initialScale = 0.96f) +
+        fadeIn(navEffects(), initialAlpha = DIMMED)
+
+/** The screen going back: it shrinks, drifts towards the edge and fades away. */
+private fun backExit(): ExitTransition =
+    scaleOut(navSpatial(), targetScale = 0.88f) +
+        slideOutHorizontally(navSpatial()) { it / 6 } +
+        fadeOut(navEffects())
 
 /** How far a screen dims while another one covers it. */
 private const val DIMMED = 0.55f
