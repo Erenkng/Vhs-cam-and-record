@@ -24,6 +24,7 @@ import io.github.erenkng.vhscam.core.look.VhsAdjustments
 import io.github.erenkng.vhscam.core.media.StopMotion
 import io.github.erenkng.vhscam.core.osd.ClockStyle
 import io.github.erenkng.vhscam.core.osd.DateOrder
+import io.github.erenkng.vhscam.core.osd.StampText
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -78,6 +79,8 @@ class SettingsRepository(context: Context) {
         val dateOrder = stringPreferencesKey("date_order")
         val clockStyle = stringPreferencesKey("clock_style")
         val clockOffset = longPreferencesKey("clock_offset")
+        val stampText = stringPreferencesKey("stamp_text")
+        val stampColor = stringPreferencesKey("stamp_color")
         val playOsd = booleanPreferencesKey("play_osd")
         val counterOsd = booleanPreferencesKey("counter_osd")
         val microphone = booleanPreferencesKey("microphone")
@@ -155,6 +158,8 @@ class SettingsRepository(context: Context) {
             dateOrder = enum(Keys.dateOrder, d.dateOrder),
             clockStyle = enum(Keys.clockStyle, d.clockStyle),
             clockOffsetMillis = this[Keys.clockOffset],
+            stampText = StampText.typed(this[Keys.stampText] ?: d.stampText),
+            stampColor = enum(Keys.stampColor, d.stampColor),
             playOsd = this[Keys.playOsd] ?: d.playOsd,
             counterOsd = this[Keys.counterOsd] ?: d.counterOsd,
             microphone = this[Keys.microphone] ?: d.microphone,
@@ -218,6 +223,9 @@ class SettingsRepository(context: Context) {
         this[Keys.clockStyle] = s.clockStyle.name
         val offset = s.clockOffsetMillis
         if (offset != null) this[Keys.clockOffset] = offset else remove(Keys.clockOffset)
+        val stampText = StampText.typed(s.stampText)
+        if (stampText.isNotEmpty()) this[Keys.stampText] = stampText else remove(Keys.stampText)
+        this[Keys.stampColor] = s.stampColor.name
         this[Keys.playOsd] = s.playOsd
         this[Keys.counterOsd] = s.counterOsd
         this[Keys.microphone] = s.microphone

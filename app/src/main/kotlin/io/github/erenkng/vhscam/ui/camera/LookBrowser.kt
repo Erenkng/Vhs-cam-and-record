@@ -350,6 +350,7 @@ fun LookCategory.label(): Int = when (this) {
     LookCategory.HOME_VIDEO -> R.string.category_home_video
     LookCategory.FILM -> R.string.category_film
     LookCategory.DIGITAL -> R.string.category_digital
+    LookCategory.LENS -> R.string.category_lens
 }
 
 /** One line on what a look is like. */
@@ -378,4 +379,14 @@ fun Look.description(): Int = when (this) {
     Look.FLIP -> R.string.look_desc_flip
     Look.THERMAL -> R.string.look_desc_thermal
     Look.CCTV -> R.string.look_desc_cctv
+    Look.TOY -> R.string.look_desc_toy
+    Look.TINTYPE -> R.string.look_desc_tintype
+    Look.HEAT -> R.string.look_desc_heat
+    Look.GLITCH -> R.string.look_desc_glitch
+    Look.FISHEYE -> R.string.look_desc_fisheye
+    Look.STARBURST -> R.string.look_desc_starburst
+    Look.PRISM -> R.string.look_desc_prism
+    Look.KALEIDOSCOPE -> R.string.look_desc_kaleidoscope
+    Look.ANAGLYPH -> R.string.look_desc_anaglyph
+    Look.COLOR_FLASH -> R.string.look_desc_color_flash
 }

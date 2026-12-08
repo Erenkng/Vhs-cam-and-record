@@ -3,7 +3,10 @@ package io.github.erenkng.vhscam.ui.camera
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -30,16 +34,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.erenkng.vhscam.R
 import io.github.erenkng.vhscam.camera.LookFactory
 import io.github.erenkng.vhscam.core.look.CamcorderEffect
 import io.github.erenkng.vhscam.core.look.CamcorderEffects
+import io.github.erenkng.vhscam.core.look.ColorFlashParams
 import io.github.erenkng.vhscam.core.look.Look
 import io.github.erenkng.vhscam.core.look.LookSetting
 import io.github.erenkng.vhscam.core.look.LookTunings
@@ -137,7 +145,7 @@ private fun TunedControls(
                 selected = tuning.choice(setting),
                 enabled = enabled,
                 onSelect = { index -> set(setting, index.toFloat()) },
-            ) { index -> Text(setting.choiceLabel(index), maxLines = 1) }
+            ) { index -> ChoiceLabel(setting, index) }
         }
     }
 }
@@ -309,7 +317,7 @@ private fun percent(value: Float, designed: Float = 0.5f): String = "${(value / 
 /** Sliders that move the look either way from its design, shown as -100..+100. */
 private val SIGNED = setOf(
     LookSetting.CONTRAST, LookSetting.SATURATION, LookSetting.GRAIN_SIZE, LookSetting.GAIN, LookSetting.BRIGHTNESS,
-    LookSetting.PRINT_DARKNESS,
+    LookSetting.PRINT_DARKNESS, LookSetting.ANGLE, LookSetting.ZOOM, LookSetting.GLITCH_RATE,
 )
 
 private fun LookSetting.valueText(value: Float): String {
@@ -380,6 +388,39 @@ private fun LookSetting.label(): Int = when (this) {
     LookSetting.CCTV_RATE -> R.string.tune_cctv_rate
     LookSetting.WIDE_ANGLE -> R.string.tune_wide_angle
     LookSetting.HUM -> R.string.tune_hum
+    LookSetting.HEAT_PALETTE -> R.string.tune_heat_palette
+    LookSetting.BODY_HEAT -> R.string.tune_body_heat
+    LookSetting.HEAT_RATE -> R.string.tune_webcam_rate
+    LookSetting.HUD -> R.string.tune_hud
+    LookSetting.RGB_SPLIT -> R.string.tune_rgb_split
+    LookSetting.TEARING -> R.string.tune_tearing
+    LookSetting.BLOCKS -> R.string.tune_blocks
+    LookSetting.BIT_CRUSH -> R.string.tune_bit_crush
+    LookSetting.GLITCH_RATE -> R.string.tune_glitch_rate
+    LookSetting.TOY_FILM -> R.string.tune_toy_film
+    LookSetting.FILM_BORDER -> R.string.tune_film_border
+    LookSetting.PLATE -> R.string.tune_plate
+    LookSetting.PLATE_EDGE -> R.string.tune_plate_edge
+    LookSetting.FISHEYE_FRAME -> R.string.tune_fisheye_frame
+    LookSetting.STAR_POINTS -> R.string.tune_star_points
+    LookSetting.RAY_LENGTH -> R.string.tune_ray_length
+    LookSetting.SPARKLE -> R.string.tune_sparkle
+    LookSetting.ANGLE -> R.string.tune_angle
+    LookSetting.RAINBOW -> R.string.tune_rainbow
+    LookSetting.PRISM_SHAPE -> R.string.tune_prism_shape
+    LookSetting.SPREAD -> R.string.tune_spread
+    LookSetting.COPIES -> R.string.tune_copies
+    LookSetting.DISPERSION -> R.string.tune_dispersion
+    LookSetting.MIRRORS -> R.string.tune_mirrors
+    LookSetting.ZOOM -> R.string.tune_zoom
+    LookSetting.TUBE -> R.string.tune_tube
+    LookSetting.SPIN -> R.string.tune_spin
+    LookSetting.GLASSES -> R.string.tune_glasses
+    LookSetting.DEPTH -> R.string.tune_depth
+    LookSetting.POP_OUT -> R.string.tune_pop_out
+    LookSetting.HALFTONE -> R.string.tune_halftone
+    LookSetting.GEL -> R.string.tune_gel
+    LookSetting.FLASH_REACH -> R.string.tune_flash_reach
 }
 
 @StringRes
@@ -397,13 +438,68 @@ private fun LookSetting.help(): Int? = when (this) {
     LookSetting.DITHER -> R.string.tune_dither_help
     LookSetting.PRINT_DARKNESS -> R.string.tune_print_darkness_help
     LookSetting.CCTV_RATE -> R.string.tune_cctv_rate_help
+    LookSetting.HEAT_PALETTE -> R.string.tune_heat_palette_help
+    LookSetting.BODY_HEAT -> R.string.tune_body_heat_help
+    LookSetting.HEAT_RATE -> R.string.tune_heat_rate_help
+    LookSetting.HUD -> R.string.tune_hud_help
+    LookSetting.BLOCKS -> R.string.tune_blocks_help
+    LookSetting.BIT_CRUSH -> R.string.tune_bit_crush_help
+    LookSetting.GLITCH_RATE -> R.string.tune_glitch_rate_help
+    LookSetting.TOY_FILM -> R.string.tune_toy_film_help
+    LookSetting.FILM_BORDER -> R.string.tune_film_border_help
+    LookSetting.PLATE -> R.string.tune_plate_help
+    LookSetting.SPARKLE -> R.string.tune_sparkle_help
+    LookSetting.RAINBOW -> R.string.tune_rainbow_help
+    LookSetting.PRISM_SHAPE -> R.string.tune_prism_shape_help
+    LookSetting.TUBE -> R.string.tune_tube_help
+    LookSetting.SPIN -> R.string.tune_spin_help
+    LookSetting.POP_OUT -> R.string.tune_pop_out_help
+    LookSetting.HALFTONE -> R.string.tune_halftone_help
+    LookSetting.GEL -> R.string.tune_gel_help
     else -> null
 }
+
+/** A choice's label: its name, or for colours (a flash gel, 3D glasses) the colours themselves. */
+@Composable
+private fun ChoiceLabel(setting: LookSetting, index: Int) {
+    val swatches = when (setting) {
+        LookSetting.GEL -> ColorFlashParams.GELS[index].let { (r, g, b) -> listOf(Color(r, g, b)) }
+        LookSetting.GLASSES -> GLASSES[index]
+        else -> null
+    }
+    if (swatches == null) {
+        Text(setting.choiceLabel(index), maxLines = 1)
+        return
+    }
+    val description = setting.choiceLabel(index)
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        modifier = Modifier.semantics { contentDescription = description },
+    ) {
+        for (color in swatches) {
+            Box(
+                Modifier
+                    .size(16.dp)
+                    .background(color, CircleShape)
+                    .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
+            )
+        }
+    }
+}
+
+/** The lenses of the 3D glasses, left and right: red and cyan, red and blue, green and magenta. */
+private val GLASSES = listOf(
+    listOf(Color(0xFFE53935), Color(0xFF00BCD4)),
+    listOf(Color(0xFFE53935), Color(0xFF1E5BFF)),
+    listOf(Color(0xFF2EBD3A), Color(0xFFD81B9F)),
+)
 
 @Composable
 private fun LookSetting.choiceLabel(index: Int): String {
     val rates = LookTunings.frameRates(this)
     if (rates.isNotEmpty()) return stringResource(R.string.fps_value, rates[index])
+    val counts = LookTunings.counts(this)
+    if (counts.isNotEmpty()) return counts[index].toString()
     return stringResource(
         when (this) {
             LookSetting.BW_FILTER -> listOf(
@@ -414,6 +510,20 @@ private fun LookSetting.choiceLabel(index: Int): String {
             LookSetting.PALETTE -> listOf(
                 R.string.tune_palette_green, R.string.tune_palette_pocket, R.string.tune_palette_light,
                 R.string.tune_palette_printer,
+            )[index]
+            LookSetting.HEAT_PALETTE -> listOf(
+                R.string.tune_heat_iron, R.string.tune_heat_rainbow, R.string.tune_heat_white, R.string.tune_heat_black,
+            )[index]
+            LookSetting.TOY_FILM -> listOf(R.string.tune_instant_color, R.string.tune_toy_cross, R.string.tune_instant_mono)[index]
+            LookSetting.PLATE -> listOf(R.string.tune_plate_tin, R.string.tune_plate_glass, R.string.tune_plate_silver)[index]
+            LookSetting.FISHEYE_FRAME -> listOf(R.string.tune_fisheye_circle, R.string.tune_fisheye_full)[index]
+            LookSetting.PRISM_SHAPE -> listOf(R.string.tune_prism_row, R.string.tune_prism_ring, R.string.tune_prism_mirror)[index]
+            LookSetting.GLASSES -> listOf(
+                R.string.tune_glasses_red_cyan, R.string.tune_glasses_red_blue, R.string.tune_glasses_green_magenta,
+            )[index]
+            LookSetting.GEL -> listOf(
+                R.string.tune_gel_red, R.string.tune_gel_pink, R.string.tune_gel_blue, R.string.tune_gel_green,
+                R.string.tune_gel_yellow,
             )[index]
             else -> error("$this has no choices")
         },

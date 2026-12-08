@@ -1,5 +1,7 @@
 package io.github.erenkng.vhscam.core.look
 
+import kotlin.math.pow
+
 /** Early-2000s CCD point-and-shoot. Distances are in pixels of a 1600 px wide frame. */
 data class CcdParams(
     val saturation: Float = 1.22f,
@@ -263,6 +265,149 @@ data class MavicaParams(
     val tintB: Float = 1.06f,
     /** JPEG quality used to bake in block artefacts when saving. */
     val jpegQuality: Int = 55,
+)
+
+/**
+ * Medium-format toy camera. Colours are r, g, b. Distances are in pixels of a 1600 px high
+ * frame.
+ */
+data class ToyParams(
+    val saturation: Float = 1.25f,
+    val contrast: Float = 1.2f,
+    val shadowTint: List<Float> = listOf(0.92f, 1f, 1.06f),
+    val highlightTint: List<Float> = listOf(1.06f, 1f, 0.88f),
+    /** Cross-processing: yellow-green highlights and hard, blue shadows, 0..1. */
+    val cross: Float = 0f,
+    /** Light getting in at the back, per shot. */
+    val leak: Float = 0.6f,
+    /** The single plastic lens's dark round corners. */
+    val vignette: Float = 0.6f,
+    /** ... and its blur away from the middle. */
+    val softness: Float = 0.8f,
+    /** The negative's black edge around the picture, 0..1. */
+    val border: Float = 1f,
+    val grain: Float = 0.09f,
+    val grainSize: Float = 1.8f,
+) {
+    companion object {
+        /** The films the toy camera takes: colour negative, slide film cross-processed, black and white. */
+        val FILMS: List<ToyParams> = listOf(
+            ToyParams(),
+            ToyParams(
+                saturation = 1.35f, contrast = 1.35f, shadowTint = listOf(0.84f, 0.95f, 1.16f),
+                highlightTint = listOf(1.08f, 1.06f, 0.76f), cross = 1f,
+            ),
+            ToyParams(
+                saturation = 0f, contrast = 1.3f, shadowTint = listOf(1f, 1f, 1f),
+                highlightTint = listOf(1.02f, 1f, 0.96f), grain = 0.12f, grainSize = 2f,
+            ),
+        )
+    }
+}
+
+/**
+ * 1850s wet plate. Tones are r, g, b, darkest to lightest. Distances are in pixels of a
+ * 1600 px high frame.
+ */
+data class TintypeParams(
+    /** Stops over (+) or under (-) the plate's exposure. */
+    val exposure: Float = 0f,
+    val contrast: Float = 1.2f,
+    val shadow: List<Float> = PLATES[0].shadow,
+    val mid: List<Float> = PLATES[0].mid,
+    val highlight: List<Float> = PLATES[0].highlight,
+    /** The edges where the collodion was poured by hand. */
+    val edge: Float = 0.6f,
+    /** The brass portrait lens swirling and softening towards the edges. */
+    val swirl: Float = 0.6f,
+    val dust: Float = 0.5f,
+    /** A daguerreotype's blue and gold tarnish, from the edges in. */
+    val tarnish: Float = PLATES[0].tarnish,
+) {
+    /** What a kind of plate looks like. */
+    data class Plate(val shadow: List<Float>, val mid: List<Float>, val highlight: List<Float>, val tarnish: Float)
+
+    companion object {
+        /** Tintype (on black iron), ambrotype (glass on black velvet), daguerreotype (silvered copper). */
+        val PLATES: List<Plate> = listOf(
+            Plate(
+                shadow = listOf(0.055f, 0.048f, 0.04f), mid = listOf(0.36f, 0.32f, 0.255f),
+                highlight = listOf(0.8f, 0.74f, 0.6f), tarnish = 0f,
+            ),
+            Plate(
+                shadow = listOf(0.035f, 0.035f, 0.04f), mid = listOf(0.42f, 0.41f, 0.38f),
+                highlight = listOf(0.9f, 0.87f, 0.79f), tarnish = 0f,
+            ),
+            Plate(
+                shadow = listOf(0.12f, 0.13f, 0.15f), mid = listOf(0.47f, 0.49f, 0.51f),
+                highlight = listOf(0.86f, 0.88f, 0.9f), tarnish = 0.6f,
+            ),
+        )
+    }
+}
+
+/** Thermal imaging camera. Palettes are five r, g, b stops, coldest first. */
+data class HeatParams(
+    val palette: List<Float> = PALETTES[0],
+    /** How much warmer than their surroundings people show up. */
+    val bodyHeat: Float = 0.6f,
+    val contrast: Float = 1.25f,
+    /** The visible picture's edges traced over the heat. */
+    val edges: Float = 0.45f,
+    val noise: Float = 0.05f,
+    /** The crosshair and the colour scale. */
+    val hud: Boolean = true,
+    /** Pictures a second: 9 for the cameras sold abroad, 30 for the others. */
+    val fps: Int = 9,
+) {
+    companion object {
+        /** Iron, rainbow, white hot and black hot. */
+        val PALETTES: List<List<Float>> = listOf(
+            listOf(
+                0.02f, 0.0f, 0.07f,
+                0.33f, 0.0f, 0.55f,
+                0.85f, 0.16f, 0.26f,
+                1.0f, 0.6f, 0.0f,
+                1.0f, 0.98f, 0.82f,
+            ),
+            listOf(
+                0.04f, 0.02f, 0.38f,
+                0.0f, 0.58f, 0.92f,
+                0.15f, 0.84f, 0.22f,
+                1.0f, 0.84f, 0.0f,
+                1.0f, 0.12f, 0.08f,
+            ),
+            listOf(
+                0.03f, 0.03f, 0.03f,
+                0.26f, 0.26f, 0.26f,
+                0.5f, 0.5f, 0.5f,
+                0.75f, 0.75f, 0.75f,
+                1.0f, 1.0f, 1.0f,
+            ),
+            listOf(
+                1.0f, 1.0f, 1.0f,
+                0.75f, 0.75f, 0.75f,
+                0.5f, 0.5f, 0.5f,
+                0.26f, 0.26f, 0.26f,
+                0.03f, 0.03f, 0.03f,
+            ),
+        )
+    }
+}
+
+/** Broken digital video. Distances are in pixels of a 720 line frame. */
+data class GlitchParams(
+    /** Colours split sideways, in frame widths. */
+    val split: Float = 0.008f,
+    /** How much of the picture is torn sideways. */
+    val tearing: Float = 0.5f,
+    /** Share of the 16 px blocks that break. */
+    val blocks: Float = 0.35f,
+    /** Bits lost from the colours, 0..1. */
+    val crush: Float = 0.25f,
+    /** New patterns a second, while filming. */
+    val rate: Float = 6f,
+    val noise: Float = 0.05f,
 )
 
 /**
@@ -607,6 +752,89 @@ object PhotoLookPresets {
             hum = p.hum * tuning.factor(LookSetting.HUM),
             noise = p.noise * tuning.factor(LookSetting.NOISE),
             scanlines = p.scanlines * tuning.factor(LookSetting.SCANLINES),
+        )
+    }
+
+    fun toy(intensity: Float = 0.5f, tuning: Tuning = Tuning()): ToyParams {
+        val k = 2f * intensity.coerceIn(0f, 1f)
+        val d = ToyParams.FILMS[tuning.choice(LookSetting.TOY_FILM)]
+        val p = d.copy(
+            // Black and white film has no colour at any strength.
+            saturation = if (d.saturation == 0f) 0f else 1f + (d.saturation - 1f) * k,
+            contrast = 1f + (d.contrast - 1f) * k,
+            shadowTint = d.shadowTint.map { tint(it, k) },
+            highlightTint = d.highlightTint.map { tint(it, k) },
+            cross = (d.cross * k).coerceAtMost(1f),
+            leak = d.leak * k,
+            vignette = d.vignette * k,
+            softness = d.softness * k,
+            grain = d.grain * k,
+        )
+        return p.copy(
+            leak = p.leak * tuning.factor(LookSetting.LIGHT_LEAK),
+            vignette = p.vignette * tuning.factor(LookSetting.VIGNETTE),
+            softness = p.softness * tuning.factor(LookSetting.PLASTIC_LENS),
+            border = if (tuning.on(LookSetting.FILM_BORDER)) p.border else 0f,
+        )
+    }
+
+    /** The plate stays a plate at any strength; the strength is how rough the edges and lens are. */
+    fun tintype(intensity: Float = 0.5f, tuning: Tuning = Tuning()): TintypeParams {
+        val k = 2f * intensity.coerceIn(0f, 1f)
+        val plate = TintypeParams.PLATES[tuning.choice(LookSetting.PLATE)]
+        val d = TintypeParams().copy(shadow = plate.shadow, mid = plate.mid, highlight = plate.highlight, tarnish = plate.tarnish)
+        val p = d.copy(
+            contrast = 1f + (d.contrast - 1f) * k,
+            edge = d.edge * k,
+            swirl = d.swirl * k,
+            dust = d.dust * k,
+            tarnish = d.tarnish * k,
+        )
+        return p.copy(
+            // A stop either way.
+            exposure = p.exposure + tuning.offset(LookSetting.EXPOSURE),
+            edge = p.edge * tuning.factor(LookSetting.PLATE_EDGE),
+            swirl = p.swirl * tuning.factor(LookSetting.CORNER_BLUR),
+            dust = p.dust * tuning.factor(LookSetting.DUST),
+        )
+    }
+
+    /** Always in false colour; the strength is how much the camera traces and how noisy it is. */
+    fun heat(intensity: Float = 0.5f, tuning: Tuning = Tuning()): HeatParams {
+        val k = 2f * intensity.coerceIn(0f, 1f)
+        val d = HeatParams()
+        val p = d.copy(
+            contrast = 1f + (d.contrast - 1f) * k,
+            edges = d.edges * k,
+            noise = d.noise * k,
+        )
+        return p.copy(
+            palette = HeatParams.PALETTES[tuning.choice(LookSetting.HEAT_PALETTE)],
+            bodyHeat = p.bodyHeat * tuning.factor(LookSetting.BODY_HEAT),
+            contrast = p.contrast * (1f + 0.3f * tuning.offset(LookSetting.CONTRAST)),
+            edges = p.edges * tuning.factor(LookSetting.EDGE),
+            fps = LookTunings.HEAT_RATES[tuning.choice(LookSetting.HEAT_RATE)],
+            hud = tuning.on(LookSetting.HUD),
+        )
+    }
+
+    fun glitch(intensity: Float = 0.5f, tuning: Tuning = Tuning()): GlitchParams {
+        val k = 2f * intensity.coerceIn(0f, 1f)
+        val d = GlitchParams()
+        val p = d.copy(
+            split = d.split * k,
+            tearing = d.tearing * k,
+            blocks = d.blocks * k,
+            crush = d.crush * k,
+            noise = d.noise * k,
+        )
+        return p.copy(
+            split = p.split * tuning.factor(LookSetting.RGB_SPLIT),
+            tearing = p.tearing * tuning.factor(LookSetting.TEARING),
+            blocks = (p.blocks * tuning.factor(LookSetting.BLOCKS)).coerceAtMost(1f),
+            crush = (p.crush * tuning.factor(LookSetting.BIT_CRUSH)).coerceAtMost(1f),
+            // A quarter to four times as often.
+            rate = p.rate * 2f.pow(2f * tuning.offset(LookSetting.GLITCH_RATE)),
         )
     }
 }

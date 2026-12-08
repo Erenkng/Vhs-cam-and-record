@@ -1,23 +1,33 @@
 package io.github.erenkng.vhscam.gl
 
+import io.github.erenkng.vhscam.core.look.AnaglyphParams
 import io.github.erenkng.vhscam.core.look.CamcorderEffect
 import io.github.erenkng.vhscam.core.look.CamcorderEffects
 import io.github.erenkng.vhscam.core.look.CcdParams
 import io.github.erenkng.vhscam.core.look.CctvParams
+import io.github.erenkng.vhscam.core.look.ColorFlashParams
 import io.github.erenkng.vhscam.core.look.CrtParams
 import io.github.erenkng.vhscam.core.look.DisposableParams
-import io.github.erenkng.vhscam.core.look.FilmStockParams
 import io.github.erenkng.vhscam.core.look.FilmParams
+import io.github.erenkng.vhscam.core.look.FilmStockParams
+import io.github.erenkng.vhscam.core.look.FisheyeParams
 import io.github.erenkng.vhscam.core.look.FlipPhoneParams
 import io.github.erenkng.vhscam.core.look.GameBoyParams
+import io.github.erenkng.vhscam.core.look.GlitchParams
+import io.github.erenkng.vhscam.core.look.HeatParams
+import io.github.erenkng.vhscam.core.look.KaleidoscopeParams
 import io.github.erenkng.vhscam.core.look.Look
 import io.github.erenkng.vhscam.core.look.MavicaParams
 import io.github.erenkng.vhscam.core.look.MiniDvParams
 import io.github.erenkng.vhscam.core.look.NightShotParams
 import io.github.erenkng.vhscam.core.look.PolaroidParams
+import io.github.erenkng.vhscam.core.look.PrismParams
+import io.github.erenkng.vhscam.core.look.StarburstParams
 import io.github.erenkng.vhscam.core.look.Super8Params
 import io.github.erenkng.vhscam.core.look.TapeSpeed
 import io.github.erenkng.vhscam.core.look.ThermalParams
+import io.github.erenkng.vhscam.core.look.TintypeParams
+import io.github.erenkng.vhscam.core.look.ToyParams
 import io.github.erenkng.vhscam.core.look.VhsParams
 import io.github.erenkng.vhscam.core.look.WebcamParams
 
@@ -125,6 +135,49 @@ sealed interface LookSpec {
         override val kind get() = Look.MAVICA
         override val nearest get() = true
     }
+
+    /** [seed] picks the side the light leaks in from and the border's roughness. */
+    data class Toy(val params: ToyParams, val seed: Float) : LookSpec {
+        override val kind get() = Look.TOY
+    }
+
+    /** [seed] picks the plate's dust and the way its edges were poured. */
+    data class Tintype(val params: TintypeParams, val seed: Float) : LookSpec {
+        override val kind get() = Look.TINTYPE
+    }
+
+    data class Heat(val params: HeatParams) : LookSpec {
+        override val kind get() = Look.HEAT
+        override val pictureRate get() = params.fps
+    }
+
+    data class Glitch(val params: GlitchParams) : LookSpec {
+        override val kind get() = Look.GLITCH
+    }
+
+    data class Fisheye(val params: FisheyeParams) : LookSpec {
+        override val kind get() = Look.FISHEYE
+    }
+
+    data class Starburst(val params: StarburstParams) : LookSpec {
+        override val kind get() = Look.STARBURST
+    }
+
+    data class Prism(val params: PrismParams) : LookSpec {
+        override val kind get() = Look.PRISM
+    }
+
+    data class Kaleidoscope(val params: KaleidoscopeParams) : LookSpec {
+        override val kind get() = Look.KALEIDOSCOPE
+    }
+
+    data class Anaglyph(val params: AnaglyphParams) : LookSpec {
+        override val kind get() = Look.ANAGLYPH
+    }
+
+    data class ColorFlash(val params: ColorFlashParams) : LookSpec {
+        override val kind get() = Look.COLOR_FLASH
+    }
 }
 
 /** Text shown by the on-screen displays. Which fields are used depends on the look. */
@@ -139,6 +192,15 @@ data class OsdContent(
     val cctvStamp: String? = null,
     /** A DV tape's timecode, while filming. */
     val timecode: String? = null,
+    /** The user's own words, printed with the date stamp in the look's lettering. */
+    val title: String? = null,
+    /** Colour of the date stamp and [title] as ARGB, or null for the look's own. */
+    val stampColor: Int? = null,
+    /**
+     * A heat camera's readout: its crosshair and colour scale, the scale in these five RGB
+     * stops (coldest first). Null shows none.
+     */
+    val heatScale: List<Float>? = null,
 )
 
 /** What the present pass adds on top of the look: the VCR blue screen and the fader. */

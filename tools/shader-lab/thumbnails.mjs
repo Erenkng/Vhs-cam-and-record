@@ -47,6 +47,19 @@ const thumbs = [
   // The receipt's header shows it is printed on till roll.
   { name: 'thermal', look: 'THERMAL', outWidth: 384, anchor: 'top', zoom: 1.15 },
   { name: 'cctv', look: 'CCTV', mark: { text: 'CAM 1', top: true } },
+  { name: 'toy', look: 'TOY', seed: 0.62 },
+  { name: 'tintype', look: 'TINTYPE', seed: 0.37 },
+  // The heat camera's crosshair sits in the middle of the frame.
+  { name: 'heat', look: 'HEAT' },
+  { name: 'glitch', look: 'GLITCH', zoom: 1.3, focus: [0.5, 0.35] },
+  { name: 'fisheye', look: 'FISHEYE' },
+  // Stars need lights in the dark.
+  { name: 'starburst', look: 'STARBURST', night: true, zoom: 1.4, focus: [0.5, 0.55] },
+  { name: 'prism', look: 'PRISM' },
+  { name: 'kaleidoscope', look: 'KALEIDOSCOPE' },
+  // Close in on the red and cyan edges round the tree and the cloud.
+  { name: 'anaglyph', look: 'ANAGLYPH', zoom: 1.7, focus: [0.4, 0.3] },
+  { name: 'color_flash', look: 'COLOR_FLASH' },
 ];
 for (const thumb of thumbs) {
   const url = await page.evaluate((opts) => window.thumbnailDataUrl(opts), { time: 3.0, frame: 90, osd, ...thumb });

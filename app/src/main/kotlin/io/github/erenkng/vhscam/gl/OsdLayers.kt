@@ -34,20 +34,26 @@ class OsdLayers(private val painter: OsdPainter) {
         overlayWidth: Int,
         overlayHeight: Int,
     ) {
-        val burnedText: List<String?> = when (look) {
-            Look.VHS, Look.NIGHTSHOT -> listOf(content.camcorderTime, content.camcorderDate)
-            in FILM_STAMP -> listOf(content.filmStamp)
+        val burnedText: List<Any?> = when (look) {
+            Look.VHS, Look.NIGHTSHOT -> listOf(content.title, content.camcorderTime, content.camcorderDate, content.stampColor)
+            in FILM_STAMP -> listOf(content.title, content.filmStamp, content.stampColor)
             else -> emptyList()
         }
         val newBurnedKey = listOf(look, burnedText, burnedWidth, burnedHeight)
         if (newBurnedKey != burnedKey) {
             burnedKey = newBurnedKey
-            hasBurned = burnedText.any { it != null }
+            hasBurned = when (look) {
+                Look.VHS, Look.NIGHTSHOT -> content.title != null || content.camcorderTime != null || content.camcorderDate != null
+                in FILM_STAMP -> content.title != null || content.filmStamp != null
+                else -> false
+            }
             if (hasBurned) {
                 burnedTexture = upload(burnedTexture, burnedWidth, burnedHeight) { canvas, w, h ->
                     when (look) {
-                        Look.VHS, Look.NIGHTSHOT -> painter.camcorderStamp(canvas, w, h, content.camcorderTime, content.camcorderDate)
-                        in FILM_STAMP -> content.filmStamp?.let { painter.filmStamp(canvas, w, h, it) }
+                        Look.VHS, Look.NIGHTSHOT -> painter.camcorderStamp(
+                            canvas, w, h, content.title, content.camcorderTime, content.camcorderDate, content.stampColor,
+                        )
+                        in FILM_STAMP -> painter.filmStamp(canvas, w, h, content.title, content.filmStamp, content.stampColor)
                         else -> Unit
                     }
                 }
@@ -56,9 +62,10 @@ class OsdLayers(private val painter: OsdPainter) {
 
         val overlayText: List<Any?> = when (look) {
             Look.VHS -> listOf(content.playIndicator, content.speedLabel, content.counter)
-            Look.CCD -> listOf(content.digitalStamp)
-            Look.CCTV -> listOf(content.cctvStamp)
-            Look.MINIDV -> listOf(content.timecode, content.camcorderTime, content.camcorderDate)
+            Look.CCD -> listOf(content.title, content.digitalStamp, content.stampColor)
+            Look.CCTV -> listOf(content.title, content.cctvStamp, content.stampColor)
+            Look.MINIDV -> listOf(content.timecode, content.title, content.camcorderTime, content.camcorderDate, content.stampColor)
+            Look.HEAT -> listOf(content.heatScale)
             else -> emptyList()
         }
         val newOverlayKey = listOf(look, overlayText, overlayWidth, overlayHeight)
@@ -66,18 +73,23 @@ class OsdLayers(private val painter: OsdPainter) {
             overlayKey = newOverlayKey
             hasOverlay = when (look) {
                 Look.VHS -> content.playIndicator || content.counter != null
-                Look.CCD -> content.digitalStamp != null
+                Look.CCD -> content.digitalStamp != null || content.title != null
                 Look.CCTV -> true
-                Look.MINIDV -> content.timecode != null || content.camcorderDate != null
+                Look.MINIDV -> content.timecode != null || content.camcorderDate != null || content.title != null
+                Look.HEAT -> content.heatScale != null
                 else -> false
             }
             if (hasOverlay) {
                 overlayTexture = upload(overlayTexture, overlayWidth, overlayHeight) { canvas, w, h ->
                     when (look) {
                         Look.VHS -> painter.vcrOverlay(canvas, w, h, content.playIndicator, content.speedLabel, content.counter)
-                        Look.CCD -> content.digitalStamp?.let { painter.digitalStamp(canvas, w, h, it) }
-                        Look.CCTV -> painter.cctvOverlay(canvas, w, h, CCTV_CAMERA, content.cctvStamp)
-                        Look.MINIDV -> painter.dvOverlay(canvas, w, h, content.timecode, content.camcorderTime, content.camcorderDate)
+                        Look.CCD -> painter.digitalStamp(canvas, w, h, content.title, content.digitalStamp, content.stampColor)
+                        Look.CCTV -> painter.cctvOverlay(canvas, w, h, content.title ?: CCTV_CAMERA, content.cctvStamp, content.stampColor)
+                        Look.MINIDV -> painter.dvOverlay(
+                            canvas, w, h, content.timecode, content.title, content.camcorderTime, content.camcorderDate,
+                            content.stampColor,
+                        )
+                        Look.HEAT -> content.heatScale?.let { painter.heatOverlay(canvas, w, h, it) }
                         else -> Unit
                     }
                 }
@@ -117,7 +129,7 @@ class OsdLayers(private val painter: OsdPainter) {
         /** Looks whose film data back prints the date in orange. */
         val FILM_STAMP = setOf(
             Look.FILM, Look.GOLD, Look.PORTRAIT, Look.CINE, Look.RED_GRAIN, Look.REDSCALE, Look.DISPOSABLE,
-            Look.SILVER, Look.AEROCHROME, Look.CROSS, Look.SLIDE,
+            Look.SILVER, Look.AEROCHROME, Look.CROSS, Look.SLIDE, Look.COLOR_FLASH,
         )
     }
 }

@@ -147,3 +147,48 @@ export function drawDvOverlay(ctx, w, h, { timecode, timeText, dateText }) {
     y -= size * 1.05;
   }
 }
+
+/**
+ * A heat camera's readout, crisp on top: a crosshair in the middle, and the colour scale down
+ * the right edge, hottest at the top, with the span of temperatures it shows.
+ * [palette]: five RGB stops, coldest first.
+ */
+export function drawHeatOverlay(ctx, w, h, palette) {
+  const u = Math.min(w, h);
+  const line = Math.max(1.5, u * 0.006);
+  const cx = w / 2;
+  const cy = h / 2;
+  const gap = u * 0.025;
+  const arm = u * 0.065;
+  const strokes = [
+    [cx - arm, cy, cx - gap, cy], [cx + gap, cy, cx + arm, cy], [cx, cy - arm, cx, cy - gap], [cx, cy + gap, cx, cy + arm],
+  ];
+  ctx.lineCap = 'round';
+  for (const [color, width] of [['rgba(0,0,0,0.85)', line * 2.6], ['#FFFFFF', line]]) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    for (const [x0, y0, x1, y1] of strokes) {
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
+      ctx.stroke();
+    }
+  }
+  const barW = u * 0.035;
+  const barH = u * 0.5;
+  const x = w - u * 0.06 - barW;
+  const y = (h - barH) / 2;
+  const g = ctx.createLinearGradient(0, y + barH, 0, y);
+  palette.forEach((c, i) => g.addColorStop(i / (palette.length - 1), `rgb(${c.map((v) => Math.round(v * 255)).join(',')})`));
+  ctx.fillStyle = 'rgba(0,0,0,0.85)';
+  ctx.fillRect(x - line, y - line, barW + 2 * line, barH + 2 * line);
+  ctx.fillStyle = g;
+  ctx.fillRect(x, y, barW, barH);
+  const size = u * 0.055;
+  ctx.font = `${size}px VT323`;
+  ctx.textBaseline = 'alphabetic';
+  for (const [text, ty] of [['40°', y - size * 0.4], ['15°', y + barH + size * 0.95]]) {
+    const tw = ctx.measureText(text).width;
+    outlinedText(ctx, text, x + barW - tw, ty, size, '#FFFFFF');
+  }
+}

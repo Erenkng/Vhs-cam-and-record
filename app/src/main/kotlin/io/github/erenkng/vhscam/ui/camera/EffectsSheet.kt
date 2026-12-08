@@ -1,24 +1,33 @@
 package io.github.erenkng.vhscam.ui.camera
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -32,11 +41,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import io.github.erenkng.vhscam.R
 import io.github.erenkng.vhscam.camera.LookFactory
@@ -49,6 +64,8 @@ import io.github.erenkng.vhscam.core.osd.CamcorderClock
 import io.github.erenkng.vhscam.core.osd.ClockStyle
 import io.github.erenkng.vhscam.core.osd.DateOrder
 import io.github.erenkng.vhscam.core.osd.DateStamp
+import io.github.erenkng.vhscam.core.osd.StampColor
+import io.github.erenkng.vhscam.core.osd.StampText
 import io.github.erenkng.vhscam.settings.WhiteBalance
 import io.github.erenkng.vhscam.ui.components.AppSlider
 import io.github.erenkng.vhscam.ui.components.ConnectedToggleGroup
@@ -164,7 +181,7 @@ fun EffectsSheetContent(state: CameraUiState, actions: CameraActions, modifier: 
             }
         }
 
-        if (look in OSD_LOOKS) {
+        if (look in LookFactory.stampLooks) {
             section(R.string.sheet_osd)
             switchGroup(
                 buildList {
@@ -187,6 +204,18 @@ fun EffectsSheetContent(state: CameraUiState, actions: CameraActions, modifier: 
                     )
                 },
             )
+            // The user's own words, above the date or in its place, in the look's own lettering.
+            item {
+                StampTextField(settings.stampText) { text -> change { it.copy(stampText = text) } }
+            }
+            item {
+                ChoiceRow(
+                    title = R.string.stamp_color,
+                    options = StampColor.entries,
+                    selected = settings.stampColor,
+                    onSelect = { color -> change { it.copy(stampColor = color) } },
+                ) { color -> StampColorSwatch(color) }
+            }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(stringResource(R.string.date_format), style = MaterialTheme.typography.titleSmallEmphasized)
@@ -307,11 +336,6 @@ private fun LazyListScope.section(title: Int) {
     }
 }
 
-/** Looks that print a date or time into the picture. */
-/** Looks that print a date: everything but the ones whose cameras never did. */
-private val OSD_LOOKS = Look.entries.toSet() -
-    setOf(Look.SUPER8, Look.CRT, Look.POLAROID, Look.MAVICA, Look.GAMEBOY, Look.WEBCAM, Look.FLIP, Look.THERMAL)
-
 /** Camcorders show the time above the date. */
 private val CAMCORDER_LOOKS = setOf(Look.VHS, Look.MINIDV, Look.NIGHTSHOT)
 
@@ -380,6 +404,76 @@ private fun <T> ChoiceRow(
             label = label,
         )
     }
+}
+
+/**
+ * The user's own words on the stamp. It keeps what is typed itself: the settings come back
+ * from storage a moment later, and must not move the cursor.
+ */
+@Composable
+private fun StampTextField(text: String, onChange: (String) -> Unit) {
+    var value by rememberSaveable { mutableStateOf(text) }
+    OutlinedTextField(
+        value = value,
+        onValueChange = { typed ->
+            value = StampText.typed(typed)
+            onChange(value)
+        },
+        label = { Text(stringResource(R.string.stamp_text)) },
+        placeholder = { Text(stringResource(R.string.stamp_text_placeholder)) },
+        leadingIcon = { Icon(painterResource(R.drawable.ic_text_fields), contentDescription = null) },
+        trailingIcon = if (value.isNotEmpty()) {
+            {
+                IconButton(
+                    onClick = {
+                        value = ""
+                        onChange("")
+                    },
+                    shapes = IconButtonDefaults.shapes(),
+                ) {
+                    Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.stamp_text_clear))
+                }
+            }
+        } else {
+            null
+        },
+        supportingText = {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.stamp_text_help), modifier = Modifier.weight(1f))
+                Text("${value.length}/${StampText.MAX_LENGTH}")
+            }
+        },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Done),
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+    )
+}
+
+/** A stamp colour as a dot of that colour; the look's own as its style icon. */
+@Composable
+private fun StampColorSwatch(color: StampColor) {
+    val name = stringResource(color.label())
+    val argb = color.argb
+    if (argb == null) {
+        Icon(painterResource(R.drawable.ic_style), contentDescription = name, modifier = Modifier.size(18.dp))
+    } else {
+        Box(
+            Modifier
+                .size(18.dp)
+                .semantics { contentDescription = name }
+                .background(Color(argb), CircleShape)
+                .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
+        )
+    }
+}
+
+private fun StampColor.label(): Int = when (this) {
+    StampColor.LOOK -> R.string.stamp_color_look
+    StampColor.WHITE -> R.string.stamp_color_white
+    StampColor.YELLOW -> R.string.stamp_color_yellow
+    StampColor.ORANGE -> R.string.stamp_color_orange
+    StampColor.RED -> R.string.stamp_color_red
+    StampColor.GREEN -> R.string.stamp_color_green
 }
 
 private fun IntervalSetting.label(): Int = when (this) {

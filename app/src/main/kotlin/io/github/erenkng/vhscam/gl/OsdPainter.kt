@@ -3,17 +3,27 @@ package io.github.erenkng.vhscam.gl
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Shader
 import android.graphics.Typeface
 import androidx.core.content.res.ResourcesCompat
 import io.github.erenkng.vhscam.R
+import io.github.erenkng.vhscam.core.osd.SegmentFont
+import io.github.erenkng.vhscam.core.osd.StampColor
+import io.github.erenkng.vhscam.core.osd.StampText
+import kotlin.math.hypot
 import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlin.math.tan
 
 /**
  * Draws the on-screen displays. Layouts match tools/shader-lab/osd.js so the lab previews
  * what the app produces. Sizes are relative to the layer, which is in upright space.
+ *
+ * Stamps take a title (the user's own words, above the date) and a colour; null keeps the
+ * look's own. A line too long for the frame is drawn smaller, never cut.
  */
 class OsdPainter(context: Context) {
 
@@ -28,6 +38,10 @@ class OsdPainter(context: Context) {
         color = Color.argb(217, 0, 0, 0)
     }
     private val shape = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
     private val path = Path()
 
     private fun outlinedText(canvas: Canvas, text: String, x: Float, y: Float, size: Float, color: Int) {
@@ -39,13 +53,25 @@ class OsdPainter(context: Context) {
         canvas.drawText(text, x, y, fill)
     }
 
-    /** Camcorder date/time, bottom-left. Burned in before the tape degrades the picture. */
-    fun camcorderStamp(canvas: Canvas, w: Int, h: Int, time: String?, date: String?) {
+    /** [size], or smaller so that [text] is at most [maxWidth] wide. */
+    private fun fitted(text: String, size: Float, maxWidth: Float): Float {
+        fill.textSize = size
+        val width = fill.measureText(text)
+        return if (width > maxWidth && width > 0f) size * maxWidth / width else size
+    }
+
+    private fun width(text: String, size: Float): Float {
+        fill.textSize = size
+        return fill.measureText(text)
+    }
+
+    /** Camcorder date/time, bottom-left, with the title above them. Burned in before the tape degrades the picture. */
+    fun camcorderStamp(canvas: Canvas, w: Int, h: Int, title: String?, time: String?, date: String?, color: Int? = null) {
         val size = h * 0.075f
         val x = w * 0.07f
         var y = h * 0.91f
-        listOfNotNull(time, date).asReversed().forEach { line ->
-            outlinedText(canvas, line, x, y, size, Color.WHITE)
+        listOfNotNull(title, time, date).asReversed().forEach { line ->
+            outlinedText(canvas, line, x, y, fitted(line, size, w * 0.86f), color ?: Color.WHITE)
             y -= size * 1.05f
         }
     }
@@ -79,60 +105,129 @@ class OsdPainter(context: Context) {
         }
     }
 
-    /** Security camera overlay: camera name top-left, date and time top-right. */
-    fun cctvOverlay(canvas: Canvas, w: Int, h: Int, camera: String, stamp: String?) {
+    /** Security camera overlay: camera name (or the title) top-left, date and time top-right. */
+    fun cctvOverlay(canvas: Canvas, w: Int, h: Int, camera: String, stamp: String?, color: Int? = null) {
         val size = h * 0.06f
         val y = h * 0.1f
-        outlinedText(canvas, camera, w * 0.05f, y, size, Color.WHITE)
-        if (stamp != null) {
-            fill.textSize = size
-            val tw = fill.measureText(stamp)
-            outlinedText(canvas, stamp, w * 0.95f - tw, y, size, Color.WHITE)
-        }
+        val ink = color ?: Color.WHITE
+        val stampWidth = stamp?.let { width(it, size) } ?: 0f
+        val room = (w * 0.9f - stampWidth - (if (stamp != null) size else 0f)).coerceAtLeast(w * 0.2f)
+        outlinedText(canvas, camera, w * 0.05f, y, fitted(camera, size, room), ink)
+        if (stamp != null) outlinedText(canvas, stamp, w * 0.95f - stampWidth, y, size, ink)
     }
 
-    /** MiniDV display: the tape's timecode top-right, the data code (time, date) bottom-right. */
-    fun dvOverlay(canvas: Canvas, w: Int, h: Int, timecode: String?, time: String?, date: String?) {
+    /** MiniDV display: the tape's timecode top-right, the data code (title, time, date) bottom-right. */
+    fun dvOverlay(
+        canvas: Canvas,
+        w: Int,
+        h: Int,
+        timecode: String?,
+        title: String?,
+        time: String?,
+        date: String?,
+        color: Int? = null,
+    ) {
         val size = h * 0.065f
-        fill.textSize = size
         if (timecode != null) {
-            val tw = fill.measureText(timecode)
-            outlinedText(canvas, timecode, w * 0.93f - tw, h * 0.13f, size, Color.WHITE)
+            outlinedText(canvas, timecode, w * 0.93f - width(timecode, size), h * 0.13f, size, Color.WHITE)
         }
         var y = h * 0.91f
-        for (line in listOfNotNull(date, time)) {
-            fill.textSize = size
-            val tw = fill.measureText(line)
-            outlinedText(canvas, line, w * 0.93f - tw, y, size, Color.WHITE)
+        for (line in listOfNotNull(date, time, title)) {
+            val s = fitted(line, size, w * 0.86f)
+            outlinedText(canvas, line, w * 0.93f - width(line, s), y, s, color ?: Color.WHITE)
             y -= size * 1.05f
         }
     }
 
-    /** Digital camera imprint, amber, bottom-right. */
-    fun digitalStamp(canvas: Canvas, w: Int, h: Int, text: String) {
+    /** Digital camera imprint, amber, bottom-right, with the title above the date. */
+    fun digitalStamp(canvas: Canvas, w: Int, h: Int, title: String?, text: String?, color: Int? = null) {
         val size = h * 0.055f
-        fill.textSize = size
-        val tw = fill.measureText(text)
-        outlinedText(canvas, text, w * 0.94f - tw, h * 0.94f, size, AMBER)
+        var y = h * 0.94f
+        for (line in listOfNotNull(text, title)) {
+            val s = fitted(line, size, w * 0.88f)
+            outlinedText(canvas, line, w * 0.94f - width(line, s), y, s, color ?: AMBER)
+            y -= size * 1.15f
+        }
     }
 
-    /** Seven-segment LED imprint of a 35 mm data back, glowing orange, bottom-right. */
-    fun filmStamp(canvas: Canvas, w: Int, h: Int, text: String) {
+    /**
+     * Seven-segment LED imprint of a 35 mm data back, glowing orange, bottom-right. A title
+     * goes on a line above the date, in fourteen-segment letters (see [SegmentFont]).
+     */
+    fun filmStamp(canvas: Canvas, w: Int, h: Int, title: String?, text: String?, color: Int? = null) {
         val dh = h * 0.045f
+        val lit = color ?: FILM_ORANGE
+        shape.color = lit
+        val glow = Color.argb(230, Color.red(lit), Color.green(lit), Color.blue(lit))
+        var base = h * 0.93f
+        for (line in listOfNotNull(text, title?.let { StampText.forSegments(it) })) {
+            val natural = segmentWidth(line, dh)
+            val size = if (natural > w * 0.88f) dh * w * 0.88f / natural else dh
+            shape.setShadowLayer(size * 0.35f, 0f, 0f, glow)
+            segmentLine(canvas, line, right = w * 0.94f, base = base, dh = size)
+            base -= dh * 1.6f
+        }
+        shape.setShadowLayer(0f, 0f, 0f, 0)
+    }
+
+    /**
+     * A heat camera's readout, crisp on top: a crosshair in the middle, and the colour scale
+     * down the right edge, hottest at the top, with the span of temperatures it shows.
+     *
+     * @param palette five RGB stops, coldest first.
+     */
+    fun heatOverlay(canvas: Canvas, w: Int, h: Int, palette: List<Float>) {
+        val u = minOf(w, h).toFloat()
+        val thickness = max(1.5f, u * 0.006f)
+        val cx = w / 2f
+        val cy = h / 2f
+        val gap = u * 0.025f
+        val arm = u * 0.065f
+        for ((color, strokeWidth) in listOf(OUTLINE to thickness * 2.6f, Color.WHITE to thickness)) {
+            line.color = color
+            line.strokeWidth = strokeWidth
+            canvas.drawLine(cx - arm, cy, cx - gap, cy, line)
+            canvas.drawLine(cx + gap, cy, cx + arm, cy, line)
+            canvas.drawLine(cx, cy - arm, cx, cy - gap, line)
+            canvas.drawLine(cx, cy + gap, cx, cy + arm, line)
+        }
+
+        val barW = u * 0.035f
+        val barH = u * 0.5f
+        val x = w - u * 0.06f - barW
+        val y = (h - barH) / 2f
+        val stops = palette.chunked(3).map { (r, g, b) -> Color.rgb((r * 255).roundToInt(), (g * 255).roundToInt(), (b * 255).roundToInt()) }
+        shape.setShadowLayer(0f, 0f, 0f, 0)
+        shape.color = OUTLINE
+        canvas.drawRect(x - thickness, y - thickness, x + barW + thickness, y + barH + thickness, shape)
+        shape.shader = LinearGradient(
+            0f, y + barH, 0f, y, stops.toIntArray(), FloatArray(stops.size) { it / (stops.size - 1f) }, Shader.TileMode.CLAMP,
+        )
+        canvas.drawRect(x, y, x + barW, y + barH, shape)
+        shape.shader = null
+        val size = u * 0.055f
+        outlinedText(canvas, HEAT_MAX, x + barW - width(HEAT_MAX, size), y - size * 0.4f, size, Color.WHITE)
+        outlinedText(canvas, HEAT_MIN, x + barW - width(HEAT_MIN, size), y + barH + size * 0.95f, size, Color.WHITE)
+    }
+
+    private fun advance(ch: Char, dh: Float): Float {
         val dw = dh * 0.56f
-        val t = dh * 0.13f
-        val gap = dh * 0.22f
-        val slant = tan(Math.toRadians(8.0)).toFloat()
-        fun advance(ch: Char) = when (ch) {
+        return when (ch) {
             ' ' -> dw * 0.6f
             '\'' -> dh * 0.22f
+            in SegmentFont.DOTTED -> dw * 0.5f
             else -> dw
-        } + gap
-        var x = w * 0.94f - text.sumOf { advance(it).toDouble() }.toFloat()
-        val base = h * 0.93f
+        } + dh * 0.22f
+    }
 
-        shape.color = FILM_ORANGE
-        shape.setShadowLayer(dh * 0.35f, 0f, 0f, FILM_GLOW)
+    private fun segmentWidth(text: String, dh: Float): Float = text.sumOf { advance(it, dh).toDouble() }.toFloat()
+
+    /** One line of LED characters, right-aligned at [right], standing on [base]. */
+    private fun segmentLine(canvas: Canvas, text: String, right: Float, base: Float, dh: Float) {
+        val dw = dh * 0.56f
+        val t = dh * 0.13f
+        val slant = tan(Math.toRadians(8.0)).toFloat()
+        var x = right - segmentWidth(text, dh)
 
         fun poly(vararg points: Float) {
             path.reset()
@@ -151,42 +246,62 @@ class OsdPainter(context: Context) {
         fun vSeg(xx: Float, y0: Float, y1: Float) = poly(
             xx, y0, xx + t / 2, y0 + t / 2, xx + t / 2, y1 - t / 2, xx, y1, xx - t / 2, y1 - t / 2, xx - t / 2, y0 + t / 2,
         )
+        fun dSeg(x0: Float, y0: Float, x1: Float, y1: Float) {
+            val length = hypot(x1 - x0, y1 - y0).coerceAtLeast(1e-3f)
+            val nx = -(y1 - y0) / length * t * 0.4f
+            val ny = (x1 - x0) / length * t * 0.4f
+            poly(x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny)
+        }
+        fun dot(cx: Float, cy: Float) = poly(cx - t / 2, cy - t / 2, cx + t / 2, cy - t / 2, cx + t / 2, cy + t / 2, cx - t / 2, cy + t / 2)
 
         for (ch in text) {
-            if (ch == '\'') {
-                poly(x + t * 0.5f, base - dh, x + t * 1.4f, base - dh, x + t * 0.9f, base - dh * 0.72f, x + t * 0.2f, base - dh * 0.72f)
-            } else {
-                val segments = SEGMENTS[ch]
-                if (segments != null) {
-                    val top = base - dh
-                    val mid = base - dh / 2
-                    val l = x + t / 2
-                    val r = x + dw - t / 2
+            val top = base - dh
+            val mid = base - dh / 2
+            val l = x + t / 2
+            val r = x + dw - t / 2
+            val cx = x + dw / 2
+            when (ch) {
+                '\'' -> poly(x + t * 0.5f, top, x + t * 1.4f, top, x + t * 0.9f, base - dh * 0.72f, x + t * 0.2f, base - dh * 0.72f)
+                '.' -> dot(x + t, base - t / 2)
+                ':' -> {
+                    dot(x + t, mid - dh * 0.2f)
+                    dot(x + t, mid + dh * 0.2f)
+                }
+                else -> {
+                    val segments = SegmentFont.segments(ch).orEmpty()
                     for (s in segments) {
                         when (s) {
                             'a' -> hSeg(l, r, top)
-                            'g' -> hSeg(l, r, mid)
                             'd' -> hSeg(l, r, base)
                             'f' -> vSeg(l, top, mid)
                             'b' -> vSeg(r, top, mid)
                             'e' -> vSeg(l, mid, base)
                             'c' -> vSeg(r, mid, base)
+                            // Both halves of the middle bar make the digits' single bar.
+                            'g' -> if ('G' in segments) hSeg(l, r, mid) else hSeg(l, cx, mid)
+                            'G' -> if ('g' !in segments) hSeg(cx, r, mid)
+                            'i' -> vSeg(cx, top, mid)
+                            'l' -> vSeg(cx, mid, base)
+                            'h' -> dSeg(l + t * 0.6f, top + t * 0.6f, cx - t * 0.4f, mid - t * 0.6f)
+                            'j' -> dSeg(r - t * 0.6f, top + t * 0.6f, cx + t * 0.4f, mid - t * 0.6f)
+                            'k' -> dSeg(cx - t * 0.4f, mid + t * 0.6f, l + t * 0.6f, base - t * 0.6f)
+                            'm' -> dSeg(cx + t * 0.4f, mid + t * 0.6f, r - t * 0.6f, base - t * 0.6f)
                         }
                     }
+                    if (ch == '!') dot(cx, base - t / 2)
                 }
             }
-            x += advance(ch)
+            x += advance(ch, dh)
         }
-        shape.setShadowLayer(0f, 0f, 0f, 0)
     }
 
     private companion object {
         val AMBER = Color.rgb(0xFF, 0xB2, 0x38)
-        val FILM_ORANGE = Color.rgb(0xFF, 0x6A, 0x1A)
-        val FILM_GLOW = Color.argb(230, 0xFF, 0x6E, 0x1E)
-        val SEGMENTS = mapOf(
-            '0' to "abcdef", '1' to "bc", '2' to "abged", '3' to "abgcd", '4' to "fgbc",
-            '5' to "afgcd", '6' to "afgedc", '7' to "abc", '8' to "abcdefg", '9' to "abcdfg",
-        )
+        val OUTLINE = Color.argb(217, 0, 0, 0)
+
+        /** The span of temperatures the heat camera's colour scale shows. */
+        const val HEAT_MAX = "40°"
+        const val HEAT_MIN = "15°"
+        val FILM_ORANGE = StampColor.ORANGE.argb ?: Color.rgb(0xFF, 0x6A, 0x1A)
     }
 }

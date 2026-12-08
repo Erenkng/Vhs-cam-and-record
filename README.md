@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/banner.webp" alt="VHS Cam: telefonun, 90'ların camcorder'ı. 24 retro stil, canlı vizör, fotoğraf ve video.">
+  <img src="docs/images/banner.webp" alt="VHS Cam: telefonun, 90'ların camcorder'ı. 34 retro stil, canlı vizör, fotoğraf ve video.">
 </p>
 
 <p align="center">
@@ -9,11 +9,11 @@
 
 **VHS Cam**, telefonunuzu bir VHS camcorder'a, Super 8'e, 35mm film makinesine ya da 2000'lerin dijital kamerasına çeviren bir Android kamera uygulaması. Stil vizörde canlı işlenir: ekranda ne görüyorsanız kayda o girer. Arayüzü ise bugünün telefonu gibidir: Material 3 Expressive, yeşim yeşili renkler ve yaylı animasyonlar.
 
-*VHS Cam turns your phone into a 90s camcorder, a Super 8, a 35mm film camera or an early digicam. 24 retro looks run live in the viewfinder, each with settings of its own, for photos and video, in a modern Material 3 Expressive app. Android 10+, English and Turkish.*
+*VHS Cam turns your phone into a 90s camcorder, a Super 8, a 35mm film camera or an early digicam. 34 retro looks run live in the viewfinder, each with settings of its own, for photos and video, in a modern Material 3 Expressive app. Android 10+, English and Turkish.*
 
-## 24 stil
+## 34 stil
 
-<img src="docs/images/looks.webp" alt="24 stil: ev videosu, film ve dijital başlıkları altında örnek fotoğraflarıyla">
+<img src="docs/images/looks.webp" alt="Stiller: ev videosu, film ve dijital başlıkları altında örnek fotoğraflarıyla">
 
 - **Ev videosu:** VHS, Super 8, MiniDV, Gece görüşü ve Tüplü TV. Renk taşması ve tracking bantları, titreyen ev filmi, balıkgözü lens, kızılötesi yeşil, bombeli ekran.
 - **Film:** 35mm, Altın, Portre, Sinema 800, Kırmızı Gren, Redscale, Gümüş 400, Kızılötesi, Çapraz banyo, Slayt 50, Kullan-at ve Polaroid. Gren, hâle, ışık sızması, slayt ve Polaroid çerçeveleri.

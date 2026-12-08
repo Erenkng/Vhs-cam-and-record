@@ -34,18 +34,19 @@ enum class ShotKind {
     STOP_MOTION,
 }
 
-/** How looks are grouped when browsing them. */
-enum class LookCategory { HOME_VIDEO, FILM, DIGITAL }
+/** How looks are grouped when browsing them. [LENS] holds lens filters and effects. */
+enum class LookCategory { HOME_VIDEO, FILM, DIGITAL, LENS }
 
 /**
- * Retro looks, in the order they are offered: home video, then film, then digital cameras.
- * Every look takes photos; the ones with [video] can also record.
+ * Retro looks, in the order they are offered: home video, then film, then digital cameras,
+ * then lens filters and effects. Every look takes photos; the ones with [video] can also record.
  *
  * @param cropAspect fixed width / height of the look's photos (landscape orientation), or
  *   `null` when the look follows the user's aspect-ratio setting.
  * @param stillLongEdge long edge, in pixels, of the processed photo.
  * @param workLines height of the working frame the look is rendered at, for the looks that get
- *   their character from a low resolution; `null` renders at the output resolution.
+ *   their character from a low resolution; `null` renders photos at the output resolution and
+ *   the preview and videos at the preview's.
  * @param holdFrames the look shows a new picture every this many camera frames (low frame rate).
  * @param pictureRate the look shows this many pictures a second, whatever the camera's frame
  *   rate; takes the place of [holdFrames] when set.
@@ -106,7 +107,13 @@ enum class Look(
 
     /** Single-use camera with a flash: shots go on a 27-exposure roll that has to be developed. */
     DISPOSABLE(LookCategory.FILM, cropAspect = 3f / 2f, stillLongEdge = 1800, filePrefix = "DISPO", video = false, workLines = null),
+
+    /** Medium-format toy camera: a square negative, a leaky back and a plastic lens. */
+    TOY(LookCategory.FILM, cropAspect = 1f, stillLongEdge = 2000, filePrefix = "TOY120", video = false, workLines = null),
     POLAROID(LookCategory.FILM, cropAspect = 1f, stillLongEdge = 1600, filePrefix = "POLA", video = false, workLines = null),
+
+    /** 1850s wet plate: only blue light makes a mark, on tin or glass, with hand-poured edges. */
+    TINTYPE(LookCategory.FILM, cropAspect = 5f / 4f, stillLongEdge = 2000, filePrefix = "TINTYPE", video = false, workLines = null),
 
     CCD(LookCategory.DIGITAL, cropAspect = 4f / 3f, stillLongEdge = 1600, filePrefix = "CCD", video = false, workLines = null),
 
@@ -138,6 +145,37 @@ enum class Look(
     CCTV(
         LookCategory.DIGITAL, cropAspect = 4f / 3f, stillLongEdge = 1152, filePrefix = "CCTV", video = true, workLines = 288,
         holdFrames = 6,
+    ),
+
+    /** Thermal imaging camera: warm things glow in false colour, 9 pictures a second. */
+    HEAT(
+        LookCategory.DIGITAL, cropAspect = 4f / 3f, stillLongEdge = 1280, filePrefix = "HEAT", video = true, workLines = 240,
+        pictureRate = 9,
+    ),
+
+    /** Broken digital video: torn lines, split colours and blocks of the wrong picture. */
+    GLITCH(LookCategory.DIGITAL, cropAspect = null, stillLongEdge = 1920, filePrefix = "GLITCH", video = true, workLines = null),
+
+    /** Circular fisheye: the whole scene bent into a round picture. */
+    FISHEYE(LookCategory.LENS, cropAspect = 1f, stillLongEdge = 2048, filePrefix = "FISHEYE", video = true, workLines = null),
+
+    /** Star filter: every light sends out rays. */
+    STARBURST(LookCategory.LENS, cropAspect = null, stillLongEdge = 2400, filePrefix = "STAR", video = true, workLines = null),
+
+    /** Multi-image prism filter: the picture repeated around itself, in rainbow edges. */
+    PRISM(LookCategory.LENS, cropAspect = null, stillLongEdge = 2400, filePrefix = "PRISM", video = true, workLines = null),
+
+    /** Kaleidoscope: one slice of the picture, mirrored round in a tube. */
+    KALEIDOSCOPE(
+        LookCategory.LENS, cropAspect = 1f, stillLongEdge = 2048, filePrefix = "KALEIDO", video = true, workLines = null,
+    ),
+
+    /** Red and cyan 3D, for paper glasses. */
+    ANAGLYPH(LookCategory.LENS, cropAspect = null, stillLongEdge = 2400, filePrefix = "3D", video = true, workLines = null),
+
+    /** A flash with a coloured gel over it: what it lights takes its colour, the rest falls dark. */
+    COLOR_FLASH(
+        LookCategory.LENS, cropAspect = null, stillLongEdge = 2400, filePrefix = "GELFLASH", video = false, workLines = null,
     ),
     ;
 
