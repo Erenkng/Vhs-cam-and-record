@@ -1,5 +1,6 @@
 package io.github.erenkng.vhscam.ui.camera
 
+import io.github.erenkng.vhscam.ui.theme.CameraColors
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
@@ -661,7 +662,7 @@ private fun ZoomButtons(presets: List<Float>, ratio: Float, rotation: Float, onZ
                     Text(
                         text = if (selected) description else label,
                         style = if (selected) MaterialTheme.typography.labelLargeEmphasized else MaterialTheme.typography.labelMedium,
-                        color = Color.White,
+                        color = if (selected) CameraColors.Accent else Color.White,
                         modifier = Modifier.rotate(rotation),
                     )
                 }

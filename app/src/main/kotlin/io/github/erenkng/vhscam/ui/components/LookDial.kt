@@ -1,5 +1,6 @@
 package io.github.erenkng.vhscam.ui.components
 
+import io.github.erenkng.vhscam.ui.theme.CameraColors
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -289,7 +290,7 @@ private fun <T> ModeRow(
 @Composable
 private fun ModeItem(text: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val textColor by animateColorAsState(
-        if (selected) Color.White else Color.White.copy(alpha = if (enabled) 0.7f else 0.4f),
+        if (selected) CameraColors.Accent else Color.White.copy(alpha = if (enabled) 0.7f else 0.4f),
         MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "text",
     )
@@ -326,7 +327,7 @@ private fun DialItem(text: String, selected: Boolean, enabled: Boolean, onClick:
     val colors = MaterialTheme.colorScheme
     val pill by animateFloatAsState(if (selected) 1f else 0f, motion.fastSpatialSpec(), label = "pill")
     val textColor by animateColorAsState(
-        if (selected) colors.onPrimaryContainer else Color.White.copy(alpha = if (enabled) 0.82f else 0.4f),
+        if (selected) CameraColors.Accent else Color.White.copy(alpha = if (enabled) 0.82f else 0.4f),
         motion.defaultEffectsSpec(),
         label = "text",
     )
@@ -351,7 +352,7 @@ private fun DialItem(text: String, selected: Boolean, enabled: Boolean, onClick:
                 .fillMaxWidth()
                 .padding(horizontal = 4.dp)
                 .height(34.dp)
-                .background(colors.primaryContainer, CircleShape),
+                .background(Color.White.copy(alpha = 0.2f), CircleShape),
         )
         Text(
             text = text,
@@ -389,7 +390,7 @@ fun <T> ThumbnailDial(
         val motion = MaterialTheme.motionScheme
         val colors = MaterialTheme.colorScheme
         val grow by animateFloatAsState(if (chosen) 1f else 0f, motion.fastSpatialSpec(), label = "grow")
-        val ring by animateColorAsState(if (chosen) colors.primary else Color.White.copy(alpha = 0.25f), motion.defaultEffectsSpec(), label = "ring")
+        val ring by animateColorAsState(if (chosen) CameraColors.Accent else Color.White.copy(alpha = 0.25f), motion.defaultEffectsSpec(), label = "ring")
         val badge by animateFloatAsState(if (chosen && onSelectedClick != null) 1f else 0f, motion.fastSpatialSpec(), label = "badge")
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -426,7 +427,7 @@ fun <T> ThumbnailDial(
                 Icon(
                     painterResource(badgeIcon),
                     contentDescription = null,
-                    tint = colors.onPrimary,
+                    tint = Color.Black,
                     modifier = Modifier
                         .offset(x = 3.dp, y = 2.dp)
                         .graphicsLayer {
@@ -435,7 +436,7 @@ fun <T> ThumbnailDial(
                             alpha = badge
                         }
                         .size(18.dp)
-                        .background(colors.primary, CircleShape)
+                        .background(CameraColors.Accent, CircleShape)
                         .padding(3.dp),
                 )
             }
@@ -445,7 +446,7 @@ fun <T> ThumbnailDial(
             Text(
                 text = label(option),
                 style = style.copy(letterSpacing = 0.sp),
-                color = if (chosen) colors.primary else Color.White.copy(alpha = 0.8f),
+                color = if (chosen) CameraColors.Accent else Color.White.copy(alpha = 0.8f),
                 autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -476,7 +477,7 @@ fun <T> RulerDial(
     enabled: Boolean = true,
     major: (index: Int, option: T) -> Boolean = { _, _ -> true },
 ) {
-    val accent = MaterialTheme.colorScheme.primary
+    val accent = CameraColors.Accent
     // Long scales get fine ticks; a handful of presets get room for every name.
     val dense = options.size > DENSE_OPTIONS
     val itemWidth = if (dense) 20.dp else 64.dp

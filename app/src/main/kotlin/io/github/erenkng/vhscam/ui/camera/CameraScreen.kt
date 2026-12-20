@@ -1,5 +1,7 @@
 package io.github.erenkng.vhscam.ui.camera
 
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import android.view.Display
 import android.view.Surface
 import androidx.camera.compose.CameraXViewfinder
@@ -41,9 +43,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
@@ -256,6 +255,7 @@ private fun CameraLayout(
     var showLooks by rememberSaveable { mutableStateOf(false) }
     var showRoll by rememberSaveable { mutableStateOf(false) }
     var showEffectRow by rememberSaveable { mutableStateOf(effectRowOpen) }
+    var showQuick by rememberSaveable { mutableStateOf(false) }
     var proSetting by rememberSaveable { mutableStateOf(initialProSetting) }
     val effectRowVisible = showEffectRow && state.activeLook == Look.VHS
     val snackbar = remember { SnackbarHostState() }
@@ -295,7 +295,8 @@ private fun CameraLayout(
                 iconRotation = iconRotation,
                 effectRowOpen = effectRowVisible,
                 onToggleEffectRow = { showEffectRow = !showEffectRow },
-                onOpenEffects = { showEffects = true },
+                quickOpen = showQuick,
+                onToggleQuick = { showQuick = !showQuick },
                 modifier = Modifier.fillMaxWidth().height(TopBarHeight),
             )
             ViewfinderPanel(
@@ -364,6 +365,41 @@ private fun CameraLayout(
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
                 .onSizeChanged { controlsHeight = with(density) { it.height.toDp() } },
         )
+
+        // Quick controls drop down from the top bar; a tap anywhere else folds them away.
+        if (showQuick) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) { detectTapGestures { showQuick = false } },
+            )
+        }
+        AnimatedVisibility(
+            visible = showQuick && !state.isRecording,
+            enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec(), expandFrom = Alignment.Top) +
+                fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+            exit = shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec(), shrinkTowards = Alignment.Top) +
+                fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .safeDrawingPadding()
+                .padding(top = TopBarHeight, start = 12.dp, end = 12.dp),
+        ) {
+            QuickControls(
+                state = state,
+                actions = actions,
+                rotation = iconRotation,
+                effectRowOpen = effectRowVisible,
+                onToggleEffectRow = {
+                    showEffectRow = !showEffectRow
+                    showQuick = false
+                },
+                onOpenLookSettings = {
+                    showQuick = false
+                    showEffects = true
+                },
+            )
+        }
 
         CountdownOverlay(seconds = state.countdown, modifier = Modifier.align(Alignment.Center))
 
@@ -451,7 +487,8 @@ private fun CameraTopBar(
     iconRotation: Float,
     effectRowOpen: Boolean,
     onToggleEffectRow: () -> Unit,
-    onOpenEffects: () -> Unit,
+    quickOpen: Boolean,
+    onToggleQuick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val motion = MaterialTheme.motionScheme
@@ -464,7 +501,7 @@ private fun CameraTopBar(
         if (recording) {
             RecordingTopBar(state, actions, iconRotation, effectRowOpen, onToggleEffectRow)
         } else {
-            ToolsTopBar(state, actions, iconRotation, effectRowOpen, onToggleEffectRow, onOpenEffects)
+            ToolsTopBar(state, actions, iconRotation, quickOpen, onToggleQuick)
         }
     }
 }
@@ -474,9 +511,8 @@ private fun ToolsTopBar(
     state: CameraUiState,
     actions: CameraActions,
     iconRotation: Float,
-    effectRowOpen: Boolean,
-    onToggleEffectRow: () -> Unit,
-    onOpenEffects: () -> Unit,
+    quickOpen: Boolean,
+    onToggleQuick: () -> Unit,
 ) {
     val settings = state.settings
     val filming = state.isFilming
@@ -558,30 +594,20 @@ private fun ToolsTopBar(
                 modifier = Modifier.rotate(iconRotation),
             )
         }
-        if (filming) {
+        // Everything else (shooting modes, the fader, camcorder effects, the look's settings)
+        // lives in the quick controls, like a phone camera's own.
+        val busy = state.shot != ShotKind.SINGLE && !filming && !state.isPro ||
+            filming && settings.fade ||
+            look == Look.VHS && settings.effect != CamcorderEffect.NONE
+        BadgedBox(badge = { if (busy && !quickOpen) Badge(containerColor = MaterialTheme.colorScheme.primary) }) {
             ToolbarToggle(
-                icon = R.drawable.ic_gradient,
-                description = stringResource(if (settings.fade) R.string.fade_on else R.string.fade_off),
-                checked = settings.fade,
+                icon = R.drawable.ic_grid_view,
+                description = stringResource(R.string.quick_controls),
+                checked = quickOpen,
                 rotation = iconRotation,
-                onCheckedChange = { on -> actions.onSettingsChange { it.copy(fade = on) } },
-            )
-        } else {
-            // Pro mode takes single photos only.
-            ShotMenu(
-                shot = if (state.isPro) ShotKind.SINGLE else settings.shot,
-                rotation = iconRotation,
-                enabled = !state.isPro,
-                onSelect = { shot -> actions.onSettingsChange { it.copy(shot = shot) } },
+                onCheckedChange = { onToggleQuick() },
             )
         }
-        EffectsToggle(state, iconRotation, effectRowOpen, onToggleEffectRow)
-        ToolbarIcon(
-            icon = R.drawable.ic_tune,
-            description = stringResource(R.string.effects),
-            rotation = iconRotation,
-            onClick = onOpenEffects,
-        )
     }
 }
 
@@ -698,61 +724,6 @@ private fun ToolbarToggle(
     }
 }
 
-/**
- * What the shutter does in photo mode, picked from a menu: one photo, a photobooth strip, a
- * double exposure or stop-motion. The button is filled while it does something other than one photo.
- */
-@Composable
-private fun ShotMenu(shot: ShotKind, rotation: Float, onSelect: (ShotKind) -> Unit, enabled: Boolean = true) {
-    var open by remember { mutableStateOf(false) }
-    val active = shot != ShotKind.SINGLE
-    Box {
-        FilledIconButton(
-            onClick = { open = true },
-            enabled = enabled,
-            shapes = IconButtonDefaults.shapes(),
-            colors = IconButtonDefaults.filledIconButtonColors(
-                containerColor = if (active) MaterialTheme.colorScheme.primary else Color.Transparent,
-                contentColor = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                disabledContainerColor = Color.Transparent,
-                disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-            ),
-        ) {
-            Icon(
-                painterResource(shot.icon()),
-                contentDescription = stringResource(R.string.shot_menu, stringResource(shot.label())),
-                modifier = Modifier.rotate(rotation),
-            )
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            ShotKind.entries.forEach { kind ->
-                DropdownMenuItem(
-                    text = {
-                        Column(Modifier.padding(vertical = 4.dp)) {
-                            Text(stringResource(kind.label()), style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                stringResource(kind.description()),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    },
-                    onClick = {
-                        open = false
-                        onSelect(kind)
-                    },
-                    leadingIcon = { Icon(painterResource(kind.icon()), contentDescription = null) },
-                    trailingIcon = if (kind == shot) {
-                        { Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = MaterialTheme.colorScheme.primary) }
-                    } else {
-                        null
-                    },
-                )
-            }
-        }
-    }
-}
-
 fun ShotKind.label(): Int = when (this) {
     ShotKind.SINGLE -> R.string.shot_single
     ShotKind.BOOTH -> R.string.shot_booth
@@ -760,14 +731,7 @@ fun ShotKind.label(): Int = when (this) {
     ShotKind.STOP_MOTION -> R.string.shot_stop_motion
 }
 
-private fun ShotKind.description(): Int = when (this) {
-    ShotKind.SINGLE -> R.string.shot_single_desc
-    ShotKind.BOOTH -> R.string.shot_booth_desc
-    ShotKind.DOUBLE -> R.string.shot_double_desc
-    ShotKind.STOP_MOTION -> R.string.shot_stop_motion_desc
-}
-
-private fun ShotKind.icon(): Int = when (this) {
+internal fun ShotKind.icon(): Int = when (this) {
     ShotKind.SINGLE -> R.drawable.ic_photo_camera
     ShotKind.BOOTH -> R.drawable.ic_view_agenda
     ShotKind.DOUBLE -> R.drawable.ic_join

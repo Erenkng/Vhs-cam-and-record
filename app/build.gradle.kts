@@ -13,8 +13,8 @@ android {
         applicationId = "io.github.erenkng.vhscam"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1600
-        versionName = "1.6"
+        versionCode = 1700
+        versionName = "1.7"
     }
 
     signingConfigs {
