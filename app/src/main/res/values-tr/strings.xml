@@ -260,6 +260,11 @@
     <string name="gallery_today">Bugün</string>
     <string name="gallery_yesterday">Dün</string>
     <string name="zoom_ruler">Kaydırarak yakınlaştır</string>
+    <string name="quick_controls">Hızlı ayarlar</string>
+    <string name="quick_fader">Fader</string>
+    <string name="quick_timer">Zamanlayıcı</string>
+    <string name="quick_aspect">Kadraj</string>
+    <string name="looks_strip">Stil: %1$s. Stilleri göster ya da gizle</string>
     <string name="mode_more">Diğer</string>
     <string name="looks_open">Tüm stilleri göster</string>
     <string name="look_records_video">Video çeker</string>

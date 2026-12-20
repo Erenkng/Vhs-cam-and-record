@@ -1,5 +1,6 @@
 package io.github.erenkng.vhscam.ui
 
+import io.github.erenkng.vhscam.ui.camera.QuickControls
 import androidx.compose.ui.Alignment
 import io.github.erenkng.vhscam.ui.camera.ZoomRuler
 import android.graphics.Bitmap
@@ -338,6 +339,25 @@ class ScreenshotTest {
                     rotation = 0f,
                     onZoom = {},
                     onClose = {},
+                )
+            }
+        }
+    }
+
+    @Test
+    fun quickControls() = capture("33_quick_controls") {
+        VhsCamTheme(darkTheme = true, dynamicColor = false) {
+            Box(Modifier.fillMaxSize().background(Color.Black).padding(12.dp)) {
+                QuickControls(
+                    state = CameraUiState(
+                        settings = settings.copy(mode = CaptureMode.PHOTO, photoLook = Look.VHS, shot = ShotKind.DOUBLE),
+                        settingsLoaded = true,
+                    ),
+                    actions = CameraActions(),
+                    rotation = 0f,
+                    effectRowOpen = false,
+                    onToggleEffectRow = {},
+                    onOpenLookSettings = {},
                 )
             }
         }

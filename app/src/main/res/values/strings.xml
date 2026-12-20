@@ -269,6 +269,11 @@
     <string name="gallery_today">Today</string>
     <string name="gallery_yesterday">Yesterday</string>
     <string name="zoom_ruler">Slide to zoom</string>
+    <string name="quick_controls">Quick controls</string>
+    <string name="quick_fader">Fader</string>
+    <string name="quick_timer">Timer</string>
+    <string name="quick_aspect">Frame</string>
+    <string name="looks_strip">Look: %1$s. Show or hide the looks</string>
     <string name="mode_more">More</string>
     <string name="looks_open">Show all looks</string>
     <string name="look_records_video">Records video</string>

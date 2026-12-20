@@ -1,5 +1,6 @@
 package io.github.erenkng.vhscam.ui.settings
 
+import androidx.compose.ui.Alignment
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -145,6 +146,7 @@ fun SettingsContent(
                     }
                 },
                 scrollBehavior = scrollBehavior,
+                titleHorizontalAlignment = Alignment.CenterHorizontally,
             )
         },
     ) { padding ->
@@ -398,6 +400,7 @@ fun LicensesScreen(onBack: () -> Unit) {
                     }
                 },
                 scrollBehavior = scrollBehavior,
+                titleHorizontalAlignment = Alignment.CenterHorizontally,
             )
         },
     ) { padding ->
