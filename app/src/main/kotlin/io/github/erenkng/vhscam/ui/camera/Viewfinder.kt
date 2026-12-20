@@ -478,6 +478,14 @@ fun ZoomPresets(
             ruler = false
         }
     }
+    // Sliding a finger along the zoom buttons zooms at once, as on a phone's own camera: the
+    // buttons open into the ruler and the same drag carries on turning it. The drag is caught
+    // here, around both, so it isn't lost when the buttons give way to the ruler.
+    val haptics = LocalHapticFeedback.current
+    val currentRatio by rememberUpdatedState(ratio)
+    val currentOnZoom by rememberUpdatedState(onZoom)
+    val lowest = presets.first()
+    val highest = maxOf(max, presets.last())
     AnimatedContent(
         targetState = ruler,
         transitionSpec = {
@@ -486,7 +494,30 @@ fun ZoomPresets(
                 .using(SizeTransform(clip = false) { _, _ -> motion.defaultSpatialSpec() })
         },
         contentAlignment = Alignment.Center,
-        modifier = modifier,
+        modifier = modifier.pointerInput(lowest, highest) {
+            val perE = RulerPerE.toPx()
+            var zoom = 1f
+            var step = 0
+            detectHorizontalDragGestures(
+                onDragStart = {
+                    zoom = currentRatio
+                    step = (ln(zoom) * 10f).roundToInt()
+                    ruler = true
+                    touched++
+                },
+            ) { change, amount ->
+                change.consume()
+                // Dragging left brings bigger numbers in, like turning a lens ring.
+                zoom = (zoom * exp(-amount / perE)).coerceIn(lowest, highest)
+                val now = (ln(zoom) * 10f).roundToInt()
+                if (now != step) {
+                    step = now
+                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                }
+                touched++
+                currentOnZoom(zoom)
+            }
+        },
         label = "zoomRuler",
     ) { open ->
         if (open) {
@@ -496,10 +527,6 @@ fun ZoomPresets(
                 max = maxOf(max, presets.last()),
                 marks = presets,
                 rotation = rotation,
-                onZoom = { z ->
-                    touched++
-                    onZoom(z)
-                },
                 onClose = { ruler = false },
             )
         } else {
@@ -509,8 +536,9 @@ fun ZoomPresets(
 }
 
 /**
- * The zoom ruler: ticks on a log scale slide under a fixed mark as the finger drags, the value
- * shows above it, and the lens buttons' zooms are the long ticks. Tap the value to fold it away.
+ * The zoom ruler: ticks on a log scale slide under a fixed mark as the finger drags (the drag
+ * itself is caught by [ZoomPresets]), the value shows above it, and the lens buttons' zooms are
+ * the long ticks. Tap the value to fold it away.
  */
 @Composable
 internal fun ZoomRuler(
@@ -519,12 +547,8 @@ internal fun ZoomRuler(
     max: Float,
     marks: List<Float>,
     rotation: Float,
-    onZoom: (Float) -> Unit,
     onClose: () -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
-    val currentRatio by rememberUpdatedState(ratio)
-    val currentOnZoom by rememberUpdatedState(onZoom)
     val ticks = remember(min, max) { rulerTicks(min, max) }
     val label = stringResource(R.string.zoom_value, formatZoom(ratio))
     val textMeasurer = rememberTextMeasurer()
@@ -547,21 +571,6 @@ internal fun ZoomRuler(
                 Modifier
                     .fillMaxWidth()
                     .height(34.dp)
-                    .pointerInput(min, max) {
-                        val perE = RulerPerE.toPx()
-                        var last = 0
-                        detectHorizontalDragGestures { change, amount ->
-                            change.consume()
-                            // Dragging left brings bigger numbers in, like turning a lens ring.
-                            val next = (currentRatio * exp(-amount / perE)).coerceIn(min, max)
-                            val step = (ln(next) * 10f).roundToInt()
-                            if (step != last) {
-                                last = step
-                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                            }
-                            currentOnZoom(next)
-                        }
-                    },
             ) {
                 val perE = RulerPerE.toPx()
                 val centre = size.width / 2f

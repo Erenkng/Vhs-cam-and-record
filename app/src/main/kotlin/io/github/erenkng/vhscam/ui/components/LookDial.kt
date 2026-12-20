@@ -382,10 +382,12 @@ fun <T> ThumbnailDial(
     onSelectedClick: (() -> Unit)? = null,
     selectedClickLabel: String? = null,
     badgeIcon: Int = R.drawable.ic_grid_view,
+    live: Boolean = false,
 ) {
     SnapDial(
         options, selected, onSelect, itemWidth = THUMB_WIDTH, height = 74.dp, modifier = modifier, enabled = enabled,
         onSelectedClick = onSelectedClick,
+        live = live,
     ) { option, chosen, onClick ->
         val motion = MaterialTheme.motionScheme
         val colors = MaterialTheme.colorScheme

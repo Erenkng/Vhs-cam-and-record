@@ -15,7 +15,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /** A newer version on the app's releases page, with its APK. */
-data class Release(val version: String, val apkUrl: String)
+data class Release(val version: String, val apkUrl: String, val notes: String = "")
 
 /** Where the update in Settings has got to. */
 sealed interface UpdateState {
@@ -50,7 +50,8 @@ object Updater {
         val apk = (0 until assets.length()).map { assets.getJSONObject(it) }
             .firstOrNull { it.getString("name").endsWith(".apk") }
             ?: return@withContext null
-        Release(version, apk.getString("browser_download_url")).takeIf { isNewer(version, current) }
+        Release(version, apk.getString("browser_download_url"), release.optString("body"))
+            .takeIf { isNewer(version, current) }
     }
 
     /** Downloads [release]'s APK into the cache, reporting progress (0..1, or null). */
@@ -98,6 +99,17 @@ object Updater {
         } catch (_: ActivityNotFoundException) {
             false
         }
+    }
+
+    /** The version of the app that is installed, such as "1.8". */
+    fun installedVersion(context: Context): String {
+        val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.packageManager.getPackageInfo(context.packageName, android.content.pm.PackageManager.PackageInfoFlags.of(0))
+        } else {
+            @Suppress("DEPRECATION")
+            context.packageManager.getPackageInfo(context.packageName, 0)
+        }
+        return info.versionName.orEmpty()
     }
 
     /** Whether version [latest] ("1.5", "1.4.1") comes after [current]. */

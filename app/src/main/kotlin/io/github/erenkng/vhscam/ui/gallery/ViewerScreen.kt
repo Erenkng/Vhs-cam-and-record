@@ -1,5 +1,20 @@
 package io.github.erenkng.vhscam.ui.gallery
 
+import java.time.format.DateTimeFormatter
+import java.time.ZoneId
+import java.time.Instant
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import io.github.erenkng.vhscam.ui.components.sharedMedia
 import androidx.compose.animation.AnimatedVisibility
@@ -21,9 +36,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FloatingToolbarDefaults
-import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -87,6 +99,8 @@ fun ViewerScreen(
     val scope = rememberCoroutineScope()
     val pager = rememberPagerState(initialPage = startIndex.coerceIn(0, list.lastIndex)) { list.size }
     var confirmDelete by remember { mutableStateOf<CapturedMedia?>(null) }
+    // The top and bottom bars; a tap on a photo hides or shows them.
+    var chrome by rememberSaveable { mutableStateOf(true) }
     // Where the video on screen is, so a GIF starts there.
     var videoPosition by remember { mutableLongStateOf(0L) }
     val snackbar = remember { SnackbarHostState() }
@@ -152,53 +166,77 @@ fun ViewerScreen(
                     TapePlayer(item.uri, active = active, onPosition = { if (active) videoPosition = it })
                 }
             } else {
-                ZoomableImage(item)
+                ZoomableImage(item, onTap = { chrome = !chrome })
             }
         }
 
-        FilledTonalIconButton(
-            onClick = onBack,
-            shapes = IconButtonDefaults.shapes(),
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .safeDrawingPadding()
-                .padding(12.dp)
-                .graphicsLayer { alpha = 1f - pulled() * 2f },
+        // As in a phone's own gallery: the back arrow and when the shot was taken up top, the
+        // actions with their names along the bottom; a tap on a photo hides them both.
+        val current = list.getOrNull(pager.currentPage)
+        val chromeAlpha = { (1f - pulled() * 2f).coerceIn(0f, 1f) }
+        AnimatedVisibility(
+            visible = chrome,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.TopCenter).graphicsLayer { alpha = chromeAlpha() },
         ) {
-            Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent)))
+                    .safeDrawingPadding()
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) {
+                    Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back), tint = Color.White)
+                }
+                if (current != null) {
+                    Column(Modifier.padding(start = 4.dp)) {
+                        val zoned = Instant.ofEpochMilli(current.dateTakenMillis).atZone(ZoneId.systemDefault())
+                        val locale = LocalConfiguration.current.locales[0]
+                        Text(
+                            zoned.format(DateTimeFormatter.ofPattern("d MMMM yyyy", locale)),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = Color.White,
+                        )
+                        Text(
+                            zoned.format(DateTimeFormatter.ofPattern("EEEE HH:mm", locale)),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.75f),
+                        )
+                    }
+                }
+            }
         }
 
-        HorizontalFloatingToolbar(
-            expanded = true,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .safeDrawingPadding()
-                .padding(bottom = 16.dp)
-                .graphicsLayer { alpha = 1f - pulled() * 2f },
-            colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(),
+        AnimatedVisibility(
+            visible = chrome,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter).graphicsLayer { alpha = chromeAlpha() },
         ) {
-            val current = list.getOrNull(pager.currentPage)
-            IconButton(onClick = { current?.let { GalleryViewModel.share(context, it) } }, shapes = IconButtonDefaults.shapes()) {
-                Icon(painterResource(R.drawable.ic_share), contentDescription = stringResource(R.string.share))
-            }
-            if (current?.isVideo == true) {
-                IconButton(
-                    onClick = { viewModel.makeGif(current, (videoPosition - GIF_LEAD_MILLIS).coerceAtLeast(0L)) },
-                    shapes = IconButtonDefaults.shapes(),
-                    enabled = gifProgress == null && tvProgress == null,
-                ) {
-                    Icon(painterResource(R.drawable.ic_gif_box), contentDescription = stringResource(R.string.make_gif))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f))))
+                    .safeDrawingPadding()
+                    .padding(top = 24.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                ViewerAction(R.drawable.ic_share, stringResource(R.string.share)) {
+                    current?.let { GalleryViewModel.share(context, it) }
                 }
-                IconButton(
-                    onClick = { viewModel.makeTvClip(current) },
-                    shapes = IconButtonDefaults.shapes(),
-                    enabled = gifProgress == null && tvProgress == null,
-                ) {
-                    Icon(painterResource(R.drawable.ic_live_tv), contentDescription = stringResource(R.string.make_tv_clip))
-                }
-            } else if (current != null && !current.isGif) {
-                IconButton(
-                    onClick = {
+                if (current?.isVideo == true) {
+                    val free = gifProgress == null && tvProgress == null
+                    ViewerAction(R.drawable.ic_gif_box, stringResource(R.string.viewer_gif), stringResource(R.string.make_gif), enabled = free) {
+                        viewModel.makeGif(current, (videoPosition - GIF_LEAD_MILLIS).coerceAtLeast(0L))
+                    }
+                    ViewerAction(R.drawable.ic_live_tv, stringResource(R.string.viewer_tv), stringResource(R.string.make_tv_clip), enabled = free) {
+                        viewModel.makeTvClip(current)
+                    }
+                } else if (current != null && !current.isGif) {
+                    ViewerAction(R.drawable.ic_style, stringResource(R.string.viewer_restyle), stringResource(R.string.restyle)) {
                         scope.launch {
                             if (viewModel.hasOriginal(current)) {
                                 onRestyle(current)
@@ -207,14 +245,9 @@ fun ViewerScreen(
                                 snackbar.showSnackbar(noOriginal)
                             }
                         }
-                    },
-                    shapes = IconButtonDefaults.shapes(),
-                ) {
-                    Icon(painterResource(R.drawable.ic_style), contentDescription = stringResource(R.string.restyle))
+                    }
                 }
-            }
-            IconButton(onClick = { confirmDelete = current }, shapes = IconButtonDefaults.shapes()) {
-                Icon(painterResource(R.drawable.ic_delete), contentDescription = stringResource(R.string.delete))
+                ViewerAction(R.drawable.ic_delete, stringResource(R.string.delete)) { confirmDelete = current }
             }
         }
 
@@ -234,7 +267,7 @@ fun ViewerScreen(
 
         SnackbarHost(
             hostState = snackbar,
-            modifier = Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(bottom = 96.dp),
+            modifier = Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(bottom = 88.dp),
         )
     }
 
@@ -259,7 +292,7 @@ fun ViewerScreen(
 
 /** Pinch or double-tap to zoom; single-finger drags pass through to the pager unless zoomed in. */
 @Composable
-private fun ZoomableImage(item: CapturedMedia) {
+private fun ZoomableImage(item: CapturedMedia, onTap: () -> Unit) {
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     val transform = rememberTransformableState { _, zoomChange, panChange, _ ->
@@ -277,7 +310,7 @@ private fun ZoomableImage(item: CapturedMedia) {
             .then(if (aspect != null) Modifier.aspectRatio(aspect) else Modifier.fillMaxSize())
             .sharedMedia(item.uri.toString())
             .pointerInput(Unit) {
-                detectTapGestures(onDoubleTap = {
+                detectTapGestures(onTap = { onTap() }, onDoubleTap = {
                     scale = if (scale > 1f) 1f else 2.5f
                     offset = Offset.Zero
                 })
@@ -304,3 +337,21 @@ private val CLOSE_FLING_SPEED = 1_000.dp
 
 /** How much the picture shrinks as it is pulled away. */
 private const val CLOSE_SHRINK = 0.2f
+
+/** An action in the viewer's bottom bar: its icon with its name under it. */
+@Composable
+private fun ViewerAction(icon: Int, label: String, description: String = label, enabled: Boolean = true, onClick: () -> Unit) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+        modifier = Modifier
+            .widthIn(min = 64.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(enabled = enabled, role = Role.Button, onClickLabel = description, onClick = onClick)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.4f }
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+        Text(label, style = MaterialTheme.typography.labelSmall, color = Color.White)
+    }
+}

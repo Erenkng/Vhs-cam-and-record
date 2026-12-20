@@ -56,6 +56,8 @@ data class AppSettings(
     /** Single-use camera shots wait for the roll to be developed the next morning. */
     val disposableNextMorning: Boolean = true,
     val onboardingDone: Boolean = false,
+    /** The newest release the "update ready" screen was shown for, so it shows once per release. */
+    val updatePrompted: String = "",
     val aspect: AspectSetting = AspectSetting.RATIO_4_3,
     val videoQuality: VideoQuality = VideoQuality.HD,
     val flash: FlashSetting = FlashSetting.OFF,

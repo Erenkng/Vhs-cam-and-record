@@ -59,6 +59,7 @@ class SettingsRepository(context: Context) {
         val keepOriginals = booleanPreferencesKey("keep_originals")
         val disposableNextMorning = booleanPreferencesKey("disposable_next_morning")
         val onboardingDone = booleanPreferencesKey("onboarding_done")
+        val updatePrompted = stringPreferencesKey("update_prompted")
         val tapeSpeed = stringPreferencesKey("tape_speed")
         val wear = floatPreferencesKey("vhs_wear")
         val colorBleed = floatPreferencesKey("vhs_color_bleed")
@@ -136,6 +137,7 @@ class SettingsRepository(context: Context) {
             keepOriginals = this[Keys.keepOriginals] ?: d.keepOriginals,
             disposableNextMorning = this[Keys.disposableNextMorning] ?: d.disposableNextMorning,
             onboardingDone = this[Keys.onboardingDone] ?: d.onboardingDone,
+            updatePrompted = this[Keys.updatePrompted] ?: d.updatePrompted,
             tapeSpeed = enum(Keys.tapeSpeed, d.tapeSpeed),
             vhs = VhsAdjustments(
                 wear = this[Keys.wear] ?: dv.wear,
@@ -202,6 +204,7 @@ class SettingsRepository(context: Context) {
         this[Keys.keepOriginals] = s.keepOriginals
         this[Keys.disposableNextMorning] = s.disposableNextMorning
         this[Keys.onboardingDone] = s.onboardingDone
+        this[Keys.updatePrompted] = s.updatePrompted
         this[Keys.tapeSpeed] = s.tapeSpeed.name
         this[Keys.wear] = s.vhs.wear
         this[Keys.colorBleed] = s.vhs.colorBleed

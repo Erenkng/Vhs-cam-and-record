@@ -1,5 +1,9 @@
 package io.github.erenkng.vhscam.ui
 
+import kotlinx.coroutines.flow.first
+import io.github.erenkng.vhscam.update.Updater
+import io.github.erenkng.vhscam.update.UpdatePrompt
+import io.github.erenkng.vhscam.update.Release
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.EnterTransition
@@ -134,6 +138,18 @@ private fun AppNavigation(app: VhsCamApp) {
             LaunchDestination.SETTINGS -> nav.navigate(SettingsRoute)
         }
     }
+    // A new release is offered once, in a sheet over whatever is on screen; after that it is
+    // only in Settings → Check for updates.
+    var offered by remember { mutableStateOf<Release?>(null) }
+    LaunchedEffect(Unit) {
+        val release = runCatching { Updater.check(Updater.installedVersion(app)) }.getOrNull() ?: return@LaunchedEffect
+        if (release.version != app.container.settings.settings.first().updatePrompted) {
+            offered = release
+            app.container.settings.update { it.copy(updatePrompted = release.version) }
+        }
+    }
+    offered?.let { release -> UpdatePrompt(release, onDismiss = { offered = null }) }
+
     SharedTransitionLayout {
     CompositionLocalProvider(LocalSharedTransitionScope provides this) {
     NavHost(

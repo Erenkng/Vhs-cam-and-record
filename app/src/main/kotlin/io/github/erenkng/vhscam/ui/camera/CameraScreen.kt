@@ -864,6 +864,9 @@ private fun ChoicePanels(
                     onSelectedClick = onOpenLookSettings,
                     selectedClickLabel = stringResource(R.string.look_settings_tune),
                     badgeIcon = R.drawable.ic_tune,
+                    // Like a phone camera's filter strip, the look changes as each one passes the
+                    // middle, with a tick, rather than only once the strip stops.
+                    live = true,
                 )
             }
         }
