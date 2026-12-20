@@ -279,6 +279,8 @@
     <string name="viewer_restyle">Look</string>
     <string name="gallery_select_all">All</string>
     <string name="gallery_select_none">None</string>
+    <string name="update_ready_title">Version %1$s is ready</string>
+    <string name="update_later">Later</string>
     <string name="mode_more">More</string>
     <string name="looks_open">Show all looks</string>
     <string name="look_records_video">Records video</string>

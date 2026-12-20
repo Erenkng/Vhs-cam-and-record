@@ -270,6 +270,8 @@
     <string name="viewer_restyle">Stil</string>
     <string name="gallery_select_all">Tümü</string>
     <string name="gallery_select_none">Hiçbiri</string>
+    <string name="update_ready_title">%1$s sürümü hazır</string>
+    <string name="update_later">Sonra</string>
     <string name="mode_more">Diğer</string>
     <string name="looks_open">Tüm stilleri göster</string>
     <string name="look_records_video">Video çeker</string>

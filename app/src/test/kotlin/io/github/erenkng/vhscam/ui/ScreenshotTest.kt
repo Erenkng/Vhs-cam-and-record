@@ -337,7 +337,6 @@ class ScreenshotTest {
                     max = 20f,
                     marks = listOf(0.6f, 1f, 2f, 5f),
                     rotation = 0f,
-                    onZoom = {},
                     onClose = {},
                 )
             }
