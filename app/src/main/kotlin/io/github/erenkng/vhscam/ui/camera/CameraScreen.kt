@@ -1,5 +1,13 @@
 package io.github.erenkng.vhscam.ui.camera
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import android.view.Display
@@ -256,6 +264,9 @@ private fun CameraLayout(
     var showRoll by rememberSaveable { mutableStateOf(false) }
     var showEffectRow by rememberSaveable { mutableStateOf(effectRowOpen) }
     var showQuick by rememberSaveable { mutableStateOf(false) }
+    var showLookStrip by rememberSaveable { mutableStateOf(true) }
+    // How far above the bottom the zoom row ends, so the quick controls rise from just above it.
+    var quickBottom by remember { mutableStateOf(0.dp) }
     var proSetting by rememberSaveable { mutableStateOf(initialProSetting) }
     val effectRowVisible = showEffectRow && state.activeLook == Look.VHS
     val snackbar = remember { SnackbarHostState() }
@@ -295,8 +306,6 @@ private fun CameraLayout(
                 iconRotation = iconRotation,
                 effectRowOpen = effectRowVisible,
                 onToggleEffectRow = { showEffectRow = !showEffectRow },
-                quickOpen = showQuick,
-                onToggleQuick = { showQuick = !showQuick },
                 modifier = Modifier.fillMaxWidth().height(TopBarHeight),
             )
             ViewfinderPanel(
@@ -357,6 +366,11 @@ private fun CameraLayout(
             onProSetting = { setting -> proSetting = if (proSetting == setting) null else setting },
             onOpenLooks = { showLooks = true },
             onOpenLookSettings = { showEffects = true },
+            looksOpen = showLookStrip,
+            onToggleLooks = { showLookStrip = !showLookStrip },
+            quickOpen = showQuick,
+            onToggleQuick = { showQuick = !showQuick },
+            onZoomRowBottom = { quickBottom = it },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
@@ -366,7 +380,7 @@ private fun CameraLayout(
                 .onSizeChanged { controlsHeight = with(density) { it.height.toDp() } },
         )
 
-        // Quick controls drop down from the top bar; a tap anywhere else folds them away.
+        // Quick controls rise from their button beside the zoom; a tap anywhere else folds them away.
         if (showQuick) {
             Box(
                 Modifier
@@ -376,14 +390,14 @@ private fun CameraLayout(
         }
         AnimatedVisibility(
             visible = showQuick && !state.isRecording,
-            enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec(), expandFrom = Alignment.Top) +
+            enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec(), expandFrom = Alignment.Bottom) +
                 fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
-            exit = shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec(), shrinkTowards = Alignment.Top) +
+            exit = shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec(), shrinkTowards = Alignment.Bottom) +
                 fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
             modifier = Modifier
-                .align(Alignment.TopCenter)
-                .safeDrawingPadding()
-                .padding(top = TopBarHeight, start = 12.dp, end = 12.dp),
+                .align(Alignment.BottomCenter)
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                .padding(bottom = quickBottom, start = 12.dp, end = 12.dp),
         ) {
             QuickControls(
                 state = state,
@@ -487,8 +501,6 @@ private fun CameraTopBar(
     iconRotation: Float,
     effectRowOpen: Boolean,
     onToggleEffectRow: () -> Unit,
-    quickOpen: Boolean,
-    onToggleQuick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val motion = MaterialTheme.motionScheme
@@ -501,7 +513,7 @@ private fun CameraTopBar(
         if (recording) {
             RecordingTopBar(state, actions, iconRotation, effectRowOpen, onToggleEffectRow)
         } else {
-            ToolsTopBar(state, actions, iconRotation, quickOpen, onToggleQuick)
+            ToolsTopBar(state, actions, iconRotation)
         }
     }
 }
@@ -511,15 +523,13 @@ private fun ToolsTopBar(
     state: CameraUiState,
     actions: CameraActions,
     iconRotation: Float,
-    quickOpen: Boolean,
-    onToggleQuick: () -> Unit,
 ) {
     val settings = state.settings
-    val filming = state.isFilming
-    val look = state.activeLook
+    // As on a phone's own camera: settings in one corner and the flash in the other; the rest
+    // is in the quick controls beside the zoom.
     Row(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
+        modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ToolbarIcon(
@@ -528,7 +538,7 @@ private fun ToolsTopBar(
             rotation = iconRotation,
             onClick = actions.onOpenSettings,
         )
-        if (filming) {
+        if (state.isFilming) {
             TorchIcon(state, actions, iconRotation)
         } else {
             // Under manual exposure the flash can't fire.
@@ -550,62 +560,6 @@ private fun ToolsTopBar(
                 rotation = iconRotation,
                 onClick = { actions.onFlash(next) },
                 enabled = state.capabilities.hasFlash && !state.manualExposure,
-            )
-        }
-        ToolbarIcon(
-            icon = when (settings.timer) {
-                TimerSetting.OFF -> R.drawable.ic_timer_off
-                TimerSetting.THREE -> R.drawable.ic_timer_3_alt_1
-                TimerSetting.TEN -> R.drawable.ic_timer_10_alt_1
-            },
-            description = stringResource(
-                when (settings.timer) {
-                    TimerSetting.OFF -> R.string.timer_off
-                    TimerSetting.THREE -> R.string.timer_3
-                    TimerSetting.TEN -> R.string.timer_10
-                },
-            ),
-            rotation = iconRotation,
-            // The photobooth runs its own countdown.
-            enabled = state.shot != ShotKind.BOOTH,
-            onClick = {
-                val next = TimerSetting.entries[(settings.timer.ordinal + 1) % TimerSetting.entries.size]
-                actions.onSettingsChange { it.copy(timer = next) }
-            },
-        )
-        // Video, and looks without a frame of their own (VHS, the lens filters), let you pick the
-        // frame; other looks have their own (3:2 film, square instant).
-        val aspectChoice = filming || look.cropAspect == null
-        IconButton(
-            onClick = {
-                val next = if (settings.aspect == AspectSetting.RATIO_4_3) AspectSetting.RATIO_16_9 else AspectSetting.RATIO_4_3
-                actions.onSettingsChange { it.copy(aspect = next) }
-            },
-            shapes = IconButtonDefaults.shapes(),
-            enabled = aspectChoice,
-        ) {
-            Text(
-                text = if (aspectChoice) {
-                    stringResource(if (settings.aspect == AspectSetting.RATIO_4_3) R.string.aspect_4_3 else R.string.aspect_16_9)
-                } else {
-                    aspectLabel(look.cropAspect)
-                },
-                style = MaterialTheme.typography.labelLargeEmphasized,
-                modifier = Modifier.rotate(iconRotation),
-            )
-        }
-        // Everything else (shooting modes, the fader, camcorder effects, the look's settings)
-        // lives in the quick controls, like a phone camera's own.
-        val busy = state.shot != ShotKind.SINGLE && !filming && !state.isPro ||
-            filming && settings.fade ||
-            look == Look.VHS && settings.effect != CamcorderEffect.NONE
-        BadgedBox(badge = { if (busy && !quickOpen) Badge(containerColor = MaterialTheme.colorScheme.primary) }) {
-            ToolbarToggle(
-                icon = R.drawable.ic_grid_view,
-                description = stringResource(R.string.quick_controls),
-                checked = quickOpen,
-                rotation = iconRotation,
-                onCheckedChange = { onToggleQuick() },
             )
         }
     }
@@ -773,7 +727,7 @@ private fun EffectChips(selected: CamcorderEffect, onSelect: (CamcorderEffect) -
     }
 }
 
-private enum class BottomPanel { LOOKS, PRO, REEL }
+private enum class BottomPanel { LOOKS, PRO, REEL, NONE }
 
 @Composable
 private fun BottomControls(
@@ -784,15 +738,47 @@ private fun BottomControls(
     onProSetting: (ProSetting) -> Unit,
     onOpenLooks: () -> Unit,
     onOpenLookSettings: () -> Unit,
+    looksOpen: Boolean,
+    onToggleLooks: () -> Unit,
+    quickOpen: Boolean,
+    onToggleQuick: () -> Unit,
+    onZoomRowBottom: (Dp) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val motion = MaterialTheme.motionScheme
+    val density = LocalDensity.current
     Column(
         modifier = modifier.padding(top = 12.dp, bottom = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // Under the picture, never over the date a look prints in its corner.
+        // The zoom row, as on a phone's own camera: the look on its left, the zoom in the
+        // middle, and the quick controls on its right. Under the picture, never over the date a
+        // look prints in its corner.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .onGloballyPositioned { row ->
+                    val parent = row.parentLayoutCoordinates ?: return@onGloballyPositioned
+                    val top = row.positionInParent().y
+                    onZoomRowBottom(with(density) { (parent.size.height - top).toDp() } + 4.dp)
+                },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // Mid-take only the zoom stays; the sides keep their room so it stays centred.
+            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                if (!state.isRecording) {
+                    LookChip(
+                        look = state.activeLook,
+                        open = looksOpen,
+                        rotation = iconRotation,
+                        enabled = true,
+                        onClick = onToggleLooks,
+                    )
+                }
+            }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
         ZoomPresets(
             presets = state.zoomPresets,
             ratio = state.effectiveZoom,
@@ -801,6 +787,13 @@ private fun BottomControls(
             // Digital zoom goes past the lens, but not so far that the picture is only blocks.
             max = minOf(state.mainZoom.max * if (state.digitalZoomAvailable) CameraViewModel.DIGITAL_ZOOM_MAX else 1f, ZOOM_RULER_MAX),
         )
+            }
+            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                if (!state.isRecording) {
+                    QuickToggle(state = state, open = quickOpen, rotation = iconRotation, onClick = onToggleQuick)
+                }
+            }
+        }
         // While recording only the shutter row stays: nothing to change mid-take.
         AnimatedVisibility(
             visible = !state.isRecording,
@@ -809,7 +802,7 @@ private fun BottomControls(
         ) {
             // The mode switcher's tall touch area already leaves room around its pill.
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                ChoicePanels(state, actions, proSetting, onProSetting, onOpenLooks, onOpenLookSettings)
+                ChoicePanels(state, actions, proSetting, onProSetting, onOpenLooks, onOpenLookSettings, looksOpen)
             }
         }
         ShutterRow(state, actions, iconRotation)
@@ -825,6 +818,7 @@ private fun ChoicePanels(
     onProSetting: (ProSetting) -> Unit,
     onOpenLooks: () -> Unit,
     onOpenLookSettings: () -> Unit,
+    looksOpen: Boolean,
 ) {
     val motion = MaterialTheme.motionScheme
     // Looks to pick from, Pro mode's manual controls, or the stop-motion reel. While an
@@ -832,7 +826,8 @@ private fun ChoicePanels(
     val panel = when {
         state.isPro -> BottomPanel.PRO
         state.shot == ShotKind.STOP_MOTION && state.reel.frames > 0 -> BottomPanel.REEL
-        else -> BottomPanel.LOOKS
+        looksOpen -> BottomPanel.LOOKS
+        else -> BottomPanel.NONE
     }
     AnimatedContent(
         targetState = panel,
@@ -843,6 +838,7 @@ private fun ChoicePanels(
         label = "bottomPanel",
     ) { shown ->
         when (shown) {
+            BottomPanel.NONE -> Unit
             BottomPanel.PRO -> ProPanel(state, actions, open = proSetting, onOpen = onProSetting)
             BottomPanel.REEL -> StopMotionBar(
                 frames = state.reel.frames,
@@ -1189,4 +1185,67 @@ private fun CamcorderEffect.icon(): Int = when (this) {
     CamcorderEffect.MOSAIC -> R.drawable.ic_auto_awesome_mosaic
     CamcorderEffect.STROBE -> R.drawable.ic_shutter_speed
     CamcorderEffect.TRAIL -> R.drawable.ic_motion_blur
+}
+
+/**
+ * The chosen look as a small round picture beside the zoom, like a camera's filter button:
+ * tapping it shows or hides the strip of looks.
+ */
+@Composable
+private fun LookChip(look: Look, open: Boolean, rotation: Float, enabled: Boolean, onClick: () -> Unit) {
+    val ring by animateColorAsState(
+        if (open) CameraColors.Accent else Color.White.copy(alpha = 0.6f),
+        MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "lookRing",
+    )
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .toggleable(value = open, enabled = enabled, role = Role.Switch, onValueChange = { onClick() }),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            painter = painterResource(look.thumbnail()),
+            contentDescription = stringResource(R.string.looks_strip, stringResource(look.label())),
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(38.dp)
+                .rotate(rotation)
+                .border(2.dp, ring, CircleShape)
+                .padding(3.dp)
+                .clip(CircleShape),
+        )
+    }
+}
+
+/** The four-dot button that opens the quick controls; a dot shows when one of them is on. */
+@Composable
+private fun QuickToggle(state: CameraUiState, open: Boolean, rotation: Float, onClick: () -> Unit) {
+    val settings = state.settings
+    val busy = !state.isFilming && !state.isPro && settings.shot != ShotKind.SINGLE ||
+        state.isFilming && settings.fade ||
+        settings.timer != TimerSetting.OFF ||
+        state.activeLook == Look.VHS && settings.effect != CamcorderEffect.NONE
+    BadgedBox(badge = { if (busy && !open) Badge(containerColor = CameraColors.Accent) }) {
+        FilledIconToggleButton(
+            checked = open,
+            onCheckedChange = { onClick() },
+            enabled = !state.isRecording,
+            shapes = IconButtonDefaults.toggleableShapes(),
+            colors = IconButtonDefaults.filledIconToggleButtonColors(
+                containerColor = Color.White.copy(alpha = 0.14f),
+                contentColor = Color.White,
+                checkedContainerColor = Color.White,
+                checkedContentColor = Color.Black,
+            ),
+            modifier = Modifier.size(44.dp),
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_grid_view),
+                contentDescription = stringResource(R.string.quick_controls),
+                modifier = Modifier.rotate(rotation),
+            )
+        }
+    }
 }
