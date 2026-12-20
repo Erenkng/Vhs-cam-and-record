@@ -1,5 +1,14 @@
 package io.github.erenkng.vhscam.ui.gallery
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.AnimatedVisibility
+import io.github.erenkng.vhscam.ui.components.OneUiTitleHeight
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.grid.items
@@ -195,19 +204,39 @@ fun GalleryContent(
                     }
                 },
                 actions = {
+                    // Choosing: "All" up top, as in a phone's own gallery; the actions are at the bottom.
                     if (selecting) {
-                        IconButton(onClick = { onShare(chosen) }, shapes = IconButtonDefaults.shapes()) {
-                            Icon(painterResource(R.drawable.ic_share), contentDescription = stringResource(R.string.share))
-                        }
-                        IconButton(onClick = { confirmDelete = true }, shapes = IconButtonDefaults.shapes()) {
-                            Icon(painterResource(R.drawable.ic_delete), contentDescription = stringResource(R.string.delete))
+                        val all = items.orEmpty().size
+                        TextButton(onClick = {
+                            selection = if (selection.size == all) emptySet() else items.orEmpty().mapTo(HashSet()) { it.uri.toString() }
+                        }) {
+                            Text(stringResource(if (selection.size == all) R.string.gallery_select_none else R.string.gallery_select_all))
                         }
                     }
                 },
                 colors = barColors,
                 titleHorizontalAlignment = Alignment.CenterHorizontally,
+                // One UI's tall title area: the title sits low, within reach, until the list scrolls.
+                expandedHeight = OneUiTitleHeight,
                 scrollBehavior = scrollBehavior,
             )
+        },
+        bottomBar = {
+            AnimatedVisibility(
+                visible = selecting,
+                enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+                exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
+            ) {
+                Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                    ) {
+                        SelectionAction(R.drawable.ic_share, stringResource(R.string.share)) { onShare(chosen) }
+                        SelectionAction(R.drawable.ic_delete, stringResource(R.string.delete)) { confirmDelete = true }
+                    }
+                }
+            }
         },
     ) { padding ->
         when {
@@ -515,4 +544,22 @@ private fun DayHeader(day: Long, modifier: Modifier = Modifier) {
         style = MaterialTheme.typography.titleSmallEmphasized,
         modifier = modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
     )
+}
+
+/** An action at the bottom while choosing shots: its icon with its name under it. */
+@Composable
+private fun SelectionAction(icon: Int, label: String, onClick: () -> Unit) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+        modifier = Modifier
+            .widthIn(min = 88.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+    ) {
+        // Read out once, by the icon; the name under it is for the eye.
+        Icon(painterResource(icon), contentDescription = label, modifier = Modifier.size(24.dp))
+        Text(label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.clearAndSetSemantics {})
+    }
 }

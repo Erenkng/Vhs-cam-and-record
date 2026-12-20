@@ -265,6 +265,11 @@
     <string name="quick_timer">Zamanlayıcı</string>
     <string name="quick_aspect">Kadraj</string>
     <string name="looks_strip">Stil: %1$s. Stilleri göster ya da gizle</string>
+    <string name="viewer_gif">GIF</string>
+    <string name="viewer_tv">TV</string>
+    <string name="viewer_restyle">Stil</string>
+    <string name="gallery_select_all">Tümü</string>
+    <string name="gallery_select_none">Hiçbiri</string>
     <string name="mode_more">Diğer</string>
     <string name="looks_open">Tüm stilleri göster</string>
     <string name="look_records_video">Video çeker</string>

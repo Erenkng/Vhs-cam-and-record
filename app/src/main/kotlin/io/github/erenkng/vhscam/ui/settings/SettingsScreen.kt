@@ -1,5 +1,6 @@
 package io.github.erenkng.vhscam.ui.settings
 
+import io.github.erenkng.vhscam.ui.components.OneUiTitleHeight
 import androidx.compose.ui.Alignment
 import android.content.Context
 import android.content.pm.PackageManager
@@ -147,6 +148,8 @@ fun SettingsContent(
                 },
                 scrollBehavior = scrollBehavior,
                 titleHorizontalAlignment = Alignment.CenterHorizontally,
+                // One UI's tall title area: the title sits low, within reach, until the list scrolls.
+                expandedHeight = OneUiTitleHeight,
             )
         },
     ) { padding ->
@@ -157,7 +160,8 @@ fun SettingsContent(
                 top = padding.calculateTopPadding(),
                 bottom = padding.calculateBottomPadding() + 32.dp,
             ),
-            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+            // Rows of a group join into one card, a hairline apart, as in One UI.
+            verticalArrangement = Arrangement.spacedBy(1.dp),
         ) {
             header(R.string.settings_video)
             item {
@@ -340,9 +344,10 @@ private fun LazyListScope.header(title: Int) {
     item {
         Text(
             text = stringResource(title),
-            style = MaterialTheme.typography.titleMediumEmphasized,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 8.dp),
+            // As in One UI: a small grey name over each group's card.
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 20.dp, top = 24.dp, bottom = 8.dp),
         )
     }
 }
@@ -401,12 +406,15 @@ fun LicensesScreen(onBack: () -> Unit) {
                 },
                 scrollBehavior = scrollBehavior,
                 titleHorizontalAlignment = Alignment.CenterHorizontally,
+                // One UI's tall title area: the title sits low, within reach, until the list scrolls.
+                expandedHeight = OneUiTitleHeight,
             )
         },
     ) { padding ->
         LazyColumn(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+            // Rows of a group join into one card, a hairline apart, as in One UI.
+            verticalArrangement = Arrangement.spacedBy(1.dp),
         ) {
             texts.forEachIndexed { index, (name, text) ->
                 item {

@@ -274,6 +274,11 @@
     <string name="quick_timer">Timer</string>
     <string name="quick_aspect">Frame</string>
     <string name="looks_strip">Look: %1$s. Show or hide the looks</string>
+    <string name="viewer_gif">GIF</string>
+    <string name="viewer_tv">TV</string>
+    <string name="viewer_restyle">Look</string>
+    <string name="gallery_select_all">All</string>
+    <string name="gallery_select_none">None</string>
     <string name="mode_more">More</string>
     <string name="looks_open">Show all looks</string>
     <string name="look_records_video">Records video</string>
